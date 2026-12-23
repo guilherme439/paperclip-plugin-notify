@@ -1,4 +1,4 @@
-import type { Agent, Issue, PluginContext, PluginEvent, Project } from "@paperclipai/plugin-sdk";
+import type { Agent, Goal, Issue, PluginContext, PluginEvent, Project } from "@paperclipai/plugin-sdk";
 
 export type EventType = PluginEvent["eventType"];
 
@@ -40,6 +40,7 @@ export interface Happening {
   agent: Agent | null;
   task: Issue | null;
   project: Project | null;
+  goal: Goal | null;
   /** Paperclip hides the task from plugins, because only some people may see it. */
   isPrivate: boolean;
 }
@@ -50,11 +51,13 @@ export async function lookUp(ctx: PluginContext, event: PluginEvent<Details>): P
 
   const agentId = agentIdOf(event, task);
   const projectId = projectIdOf(event, task);
-  const [agent, project] = await Promise.all([
+  const goalId = event.entityType === "goal" ? event.entityId : null;
+  const [agent, project, goal] = await Promise.all([
     agentId ? ctx.agents.get(agentId, event.companyId) : null,
     projectId ? ctx.projects.get(projectId, event.companyId) : null,
+    goalId ? ctx.goals.get(goalId, event.companyId) : null,
   ]);
-  return { event, agent, task, project, isPrivate: Boolean(taskId && !task) };
+  return { event, agent, task, project, goal, isPrivate: Boolean(taskId && !task) };
 }
 
 /**

@@ -32,7 +32,7 @@ async function alertAbout(ctx: PluginContext, limit: Limit, event: PluginEvent<D
   const happening = await lookUp(ctx, event);
   if (happening.isPrivate) return;
 
-  const alerts = candidates.filter(alert => TRIGGERS[alert.when].happened(happening) && isAbout(alert, happening));
+  const alerts = candidates.filter(alert => TRIGGERS[alert.when].happened(happening, settings) && isAbout(alert, happening));
   for (const alert of alerts.sort(mostImportantFirst)) {
     await send(ctx, limit, settings, alert, happening);
   }

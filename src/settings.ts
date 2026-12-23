@@ -20,6 +20,7 @@ export interface Settings {
   server: string;
   accessToken: EnvSecretRefBinding | null;
   secondsBetweenAlerts: number;
+  alertWhenAPersonMovesTasks: boolean;
 }
 
 /** The settings as the page saved them, with what was left empty filled in. */
@@ -30,5 +31,6 @@ export function settingsFrom(saved: Partial<Settings>): Settings {
     server: saved.server || NTFY_SH,
     accessToken: saved.accessToken || null,
     secondsBetweenAlerts: saved.secondsBetweenAlerts ?? ONE_MINUTE_SECONDS,
+    alertWhenAPersonMovesTasks: saved.alertWhenAPersonMovesTasks ?? false,
   };
 }

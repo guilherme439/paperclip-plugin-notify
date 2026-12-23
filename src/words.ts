@@ -13,7 +13,7 @@ export function fill(text: string, values: Values, encode = (value: string) => v
 
 /** What each magic word stands for in an event. It is empty when the event has no such thing. */
 export async function valuesOf(ctx: PluginContext, happening: Happening): Promise<Values> {
-  const { event, agent, task, project } = happening;
+  const { event, agent, task, project, goal } = happening;
   const company = await ctx.companies.get(event.companyId);
   return {
     "agent.name": agent?.name ?? "",
@@ -22,11 +22,11 @@ export async function valuesOf(ctx: PluginContext, happening: Happening): Promis
     "task.id": task?.identifier ?? "",
     "task.status": (newStatus(happening) ?? task?.status ?? "").replaceAll("_", " "),
     "project.name": project?.name ?? "",
+    "goal.title": goal?.title ?? "",
     "company.name": company?.name ?? "",
     "company.key": company?.issuePrefix ?? "",
     "comment.text": await commentText(ctx, happening),
     "error": event.payload.error ?? "",
-    "time": `${event.occurredAt.slice(0, 16).replace("T", " ")} UTC`,
   };
 }
 

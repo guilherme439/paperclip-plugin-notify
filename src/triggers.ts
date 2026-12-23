@@ -1,9 +1,9 @@
 import { type EventType, type Happening, newStatus, TASK_MOVED } from "./happening.ts";
-import type { When } from "./settings.ts";
+import type { Settings, When } from "./settings.ts";
 
 interface Trigger {
   events: EventType[];
-  happened(happening: Happening): boolean;
+  happened(happening: Happening, settings: Settings): boolean;
 }
 
 const COMMENT_WRITTEN: EventType[] = ["issue.comment.created"];
@@ -17,11 +17,11 @@ export const TRIGGERS: Record<When, Trigger> = {
   },
   "An agent waits for an answer": {
     events: TASK_MOVED,
-    happened: happening => wasLeft(happening, "in_review") && !isWithAnotherAgent(happening),
+    happened: (happening, settings) => wasLeft(happening, "in_review", settings) && !isWithAnotherAgent(happening),
   },
   "An agent is blocked": {
     events: TASK_MOVED,
-    happened: happening => wasLeft(happening, "blocked"),
+    happened: (happening, settings) => wasLeft(happening, "blocked", settings),
   },
   "An agent asks for approval": {
     events: ["approval.created"],
@@ -79,9 +79,10 @@ function isReceipt({ event }: Happening): boolean {
   return event.payload.origin === "fast_response";
 }
 
-/** Whether a task was left in a status by anyone but a person, who knows about it already. */
-function wasLeft(happening: Happening, status: string): boolean {
-  return isTask(happening) && newStatus(happening) === status && happening.event.actorType !== "user";
+/** Whether a task was left in a status. A person who did it knows already, so it counts only if the settings say so. */
+function wasLeft(happening: Happening, status: string, { alertWhenAPersonMovesTasks }: Settings): boolean {
+  const counts = alertWhenAPersonMovesTasks || happening.event.actorType !== "user";
+  return counts && isTask(happening) && newStatus(happening) === status;
 }
 
 /** Whether the task was handed to another agent, so that the answer is not up to a person. */

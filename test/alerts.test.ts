@@ -93,10 +93,10 @@ test("a long title or message is cut, and never in the middle of a character", a
 });
 
 test("the values in a link are encoded, and the link itself is not", async () => {
-  const openLink = "https://paperclip.example/{company.key}/issues/{task.id}?from={company.name}&at={time}";
+  const openLink = "https://paperclip.example/{company.key}/issues/{task.id}?from={company.name}&about={task.title}";
   const paperclip = await paperclipWith({ alerts: [onComment({ openLink })] });
   await paperclip.happens(comment(ADA, "task"));
-  assert.equal(ntfy.requests[0]?.body.click, "https://paperclip.example/ACM/issues/ACM-12?from=Acme%20%26%20Sons&at=2026-03-04%2005%3A06%20UTC");
+  assert.equal(ntfy.requests[0]?.body.click, "https://paperclip.example/ACM/issues/ACM-12?from=Acme%20%26%20Sons&about=Fix%20the%20login%20page");
 });
 
 const PRIORITIES: Record<Importance, number> = { Urgent: 5, High: 4, Normal: 3, Low: 2, Lowest: 1 };

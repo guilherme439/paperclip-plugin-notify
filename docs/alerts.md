@@ -23,8 +23,8 @@ Paperclip has settings of its own.
 | When | Goes off when | The agent |
 |---|---|---|
 | **An agent writes in a chat** | An agent writes in its chat with a person. The automatic "on it" that Paperclip posts first does not count | The one that writes |
-| **An agent waits for an answer** | A task goes to In review. Not when a person put it there, or when the task went to another agent for the review | The one whose task it was |
-| **An agent is blocked** | A task goes to Blocked. Not when a person put it there | The one whose task it is |
+| **An agent waits for an answer** | A task goes to In review. Not when the task went to another agent for the review, or when a person put it there, unless the [settings](#the-other-settings) say so | The one whose task it was |
+| **An agent is blocked** | A task goes to Blocked. Not when a person put it there, unless the [settings](#the-other-settings) say so | The one whose task it is |
 | **An agent asks for approval** | An agent creates an approval, such as to hire another agent | The one that asks |
 | **A task is created** | A person or an agent creates a task | The one it is assigned to |
 | **A task is finished** | A task goes to Done | The one whose task it is |
@@ -62,11 +62,11 @@ They work in a title, a message and a link.
 | `{task.id}` | The task's short name, such as ABC-12. A chat has none |
 | `{task.status}` | The status it has just gone to, or the one it has, such as "in review" |
 | `{project.name}` | The name of the project, or of the task's project |
+| `{goal.title}` | The goal's title. Only when a goal is created or changes |
 | `{company.name}` | The company's name |
 | `{company.key}` | The company's part in Paperclip's addresses, such as ABC |
 | `{comment.text}` | What was written. Only when an agent writes in a chat, or a task gets a comment |
 | `{error}` | What went wrong. Only when a run fails |
-| `{time}` | When it happened, such as 2026-03-04 05:06 UTC |
 
 **A word becomes nothing when there is no such thing**: a goal has no task, a
 person's comment has no agent.
@@ -108,6 +108,7 @@ What each one does can be changed in your phone's settings.
 | **Server** | `https://ntfy.sh`, or your own. A private address works |
 | **Access token** | For a server or a topic that asks for one. It is kept as a Paperclip secret: choose one from the list, or make one with the + button. The form also offers to paste the token itself, which is refused: Paperclip would keep it as plain text |
 | **Seconds between alerts about the same agent** | After an alert about an agent, the next ones about it are dropped for this long, so that a burst is one alert. A more important alert is sent anyway. 0 sends them all |
+| **Also alert when a person moves the task** | Whether an agent counts as waiting or blocked when a person moved its task to In review or Blocked. Off, since that person knows already |
 
 The wait is separate for each topic, and there is none when no agent is
 involved. When several alerts are for the same event, the most important goes

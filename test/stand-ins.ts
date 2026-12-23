@@ -1,7 +1,7 @@
 // A stand-in for an ntfy server, and Paperclip's own stand-in for Paperclip.
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Agent, Company, Issue, IssueComment, Project } from "@paperclipai/plugin-sdk";
+import type { Agent, Company, Goal, Issue, IssueComment, Project } from "@paperclipai/plugin-sdk";
 import { createTestHarness, type TestHarness } from "@paperclipai/plugin-sdk/testing";
 import manifest from "../src/manifest.ts";
 import type { Settings } from "../src/settings.ts";
@@ -17,6 +17,9 @@ const agents = [
 ];
 const projects = [
   { id: "website", companyId, name: "Website" },
+];
+const goals = [
+  { id: "goal-1", companyId, title: "Open the shop" },
 ];
 const issues: Partial<Issue>[] = [
   { id: "chat", companyId, scope: "chat", title: "Chat with Ada", identifier: null, status: "in_progress", conversationAgentId: "ada", assigneeAgentId: "ada" },
@@ -76,6 +79,7 @@ export class Paperclip {
       companies: companies as Company[],
       agents: agents as Agent[],
       projects: projects as Project[],
+      goals: goals as Goal[],
       issues: issues as Issue[],
       issueComments: issueComments as IssueComment[],
     });

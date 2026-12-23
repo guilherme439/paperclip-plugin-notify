@@ -15,7 +15,7 @@ const form = manifest.instanceConfigSchema as unknown as Field;
 const { topic, alerts, server, accessToken } = form.properties as Record<string, Field>;
 const { title, message, openLink, otherTopic } = alerts!.items.properties as Record<string, Field>;
 
-const REAL_WORDS = "agent.name, agent.id, task.title, task.id, task.status, project.name, company.name, company.key, comment.text, error, time";
+const REAL_WORDS = "agent.name, agent.id, task.title, task.id, task.status, project.name, goal.title, company.name, company.key, comment.text, error";
 
 /** What the page shows under a field: Paperclip words it, and lets empty fields through. */
 function errorOf(field: Field | undefined, value: string): string | null {

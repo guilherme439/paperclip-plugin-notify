@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { TRIGGERS } from "../src/manifest.ts";
-import type { When } from "../src/settings.ts";
+import type { Settings, When } from "../src/settings.ts";
 import {
   ADA, approval, BOB, budget, comment, edit, goal, handOver, type Happened, move, PAPERCLIP, PERSON, project, receipt, run, taskCreated,
 } from "./events.ts";
@@ -179,11 +179,12 @@ before(() => (ntfy = new Ntfy()).start());
 beforeEach(() => { ntfy.requests.length = 0; });
 after(() => ntfy.stop());
 
-async function paperclipThatAlerts(when: When): Promise<Paperclip> {
+async function paperclipThatAlerts(when: When, settings: Partial<Settings> = {}): Promise<Paperclip> {
   return Paperclip.withPlugin({
     topic: "garden",
     server: ntfy.address,
     alerts: [{ when, message: "It happened", importance: "Normal" }],
+    ...settings,
   });
 }
 
@@ -205,4 +206,12 @@ for (const when of TRIGGERS) {
       assert.deepEqual(paperclip.errors, []);
     });
   }
+}
+
+for (const [when, status] of [["An agent waits for an answer", "in_review"], ["An agent is blocked", "blocked"]] as const) {
+  test(`"${when}" goes off for what a person does too, if the settings say so`, async () => {
+    const paperclip = await paperclipThatAlerts(when, { alertWhenAPersonMovesTasks: true });
+    await paperclip.happens(move(PERSON, "task", "in_progress", status));
+    assert.deepEqual(ntfy.texts, [{ message: "It happened" }]);
+  });
 }

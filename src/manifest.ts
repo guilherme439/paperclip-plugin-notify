@@ -30,11 +30,11 @@ export const WORDS = [
   "task.id",
   "task.status",
   "project.name",
+  "goal.title",
   "company.name",
   "company.key",
   "comment.text",
   "error",
-  "time",
 ] as const;
 
 export const IMPORTANCES = ["Urgent", "High", "Normal", "Low", "Lowest"] as const;
@@ -87,6 +87,7 @@ const manifest: PaperclipPluginManifestV1 = {
     "issues.read",
     "issue.comments.read",
     "projects.read",
+    "goals.read",
   ],
   entrypoints: { worker: "./dist/worker.js" },
 
@@ -140,6 +141,12 @@ const manifest: PaperclipPluginManifestV1 = {
         description: "So that a burst is one alert. A more important alert does not wait.",
         default: ONE_MINUTE_SECONDS,
         minimum: 0,
+      },
+      alertWhenAPersonMovesTasks: {
+        type: "boolean",
+        title: "Also alert when a person moves the task",
+        description: "For an agent that waits or is blocked, which is when its task goes to In review or Blocked. Off, it only counts when an agent or Paperclip moved it there.",
+        default: false,
       },
     },
   },

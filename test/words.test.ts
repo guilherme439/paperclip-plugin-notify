@@ -98,10 +98,10 @@ const CASES: Record<string, Case> = {
     happened: budget("company", "company-1"),
     values: {},
   },
-  "a goal has the agent that changed it": {
+  "a goal has its title, and the agent that changed it": {
     when: "A goal changes",
     happened: goal("goal.updated", ADA),
-    values: ADA_WORDS,
+    values: { ...ADA_WORDS, "goal.title": "Open the shop" },
   },
   "a project has its name": {
     when: "A project is created",
@@ -117,7 +117,7 @@ beforeEach(() => { ntfy.requests.length = 0; });
 after(() => ntfy.stop());
 
 function everyWord(values: Partial<Values>): string {
-  const everyValue: Partial<Values> = { "company.name": "Acme & Sons", "company.key": "ACM", "time": "2026-03-04 05:06 UTC", ...values };
+  const everyValue: Partial<Values> = { "company.name": "Acme & Sons", "company.key": "ACM", ...values };
   return WORDS.map(word => `${word}: <${everyValue[word] ?? ""}>`).join("\n");
 }
 
