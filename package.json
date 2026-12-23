@@ -1,0 +1,49 @@
+{
+  "name": "paperclip-plugin-notify",
+  "version": "0.1.0",
+  "description": "Paperclip notifications on your phone: push alerts through ntfy when an agent needs you, or when anything else you choose happens",
+  "keywords": [
+    "paperclip",
+    "paperclip-plugin",
+    "paperclipai",
+    "ntfy",
+    "notifications",
+    "push-notifications",
+    "phone",
+    "mobile",
+    "alerts",
+    "ai-agents"
+  ],
+  "license": "MIT",
+  "author": "guilherme439",
+  "homepage": "https://github.com/guilherme439/paperclip-plugin-notify",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guilherme439/paperclip-plugin-notify.git"
+  },
+  "bugs": "https://github.com/guilherme439/paperclip-plugin-notify/issues",
+  "type": "module",
+  "files": [
+    "dist",
+    "docs"
+  ],
+  "paperclipPlugin": {
+    "manifest": "./dist/manifest.js",
+    "worker": "./dist/worker.js"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "prepare": "npm run build",
+    "test": "tsc && node --test test/*.test.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@paperclipai/plugin-sdk": "^2026.1221.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
+  }
+}
