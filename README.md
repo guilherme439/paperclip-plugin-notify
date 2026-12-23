@@ -27,6 +27,8 @@ Alerts say nothing about your work unless you put the word for it in them.
 
 [**Every trigger, word and setting**](docs/alerts.md)
 
+[**What is planned**](docs/planned.md)
+
 ## Install
 
 Needs Node.js 24 or later, and was tried on Paperclip 2026.1221.0. On the machine
@@ -77,7 +79,7 @@ npm test
 ```
 
 The tests run the whole plugin against stand-ins for Paperclip and ntfy, and
-send nothing anywhere.
+send nothing anywhere. To make a release, see [Releasing](docs/releasing.md).
 
 ## License
 
