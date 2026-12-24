@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/images/icon.svg" width="96" alt="">
-</p>
-
 <h1 align="center">Paperclip Notify</h1>
 
 <p align="center">
