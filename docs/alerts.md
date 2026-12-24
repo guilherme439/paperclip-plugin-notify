@@ -8,17 +8,17 @@ Paperclip has settings of its own.
 | Field | |
 |---|---|
 | **When** | What sets it off: one of the [triggers](#triggers) |
-| **Only for this agent or project** | The whole name of an agent or a project, or its id. Capitals do not matter. Empty, the alert is for all of them. A name that does not exist gives no error, and the alert never goes off |
+| **Only for** | One agent or one project. Otherwise, the alert is for all of them |
 | **Title** | Text, with [magic words](#magic-words). Empty, ntfy shows the topic instead |
+| **Importance** | How your phone shows it: see [below](#importance) |
 | **Message** | Text, with magic words. Empty, it is the name of the trigger |
 | **Link to open on a tap** | Any address, with magic words. Empty, a tap opens the ntfy app |
-| **Importance** | How your phone shows it: see [below](#importance) |
-| **Topic, if not the one above** | Another ntfy topic for this alert, such as one that somebody else listens to |
+| **Topic** | Another ntfy topic for this alert, such as one that somebody else listens to. Empty, it goes to the main one |
 
 ## Triggers
 
 `{agent.name}` and `{agent.id}` are about the agent in the last column, and so is
-**Only for this agent or project**.
+**Only for**.
 
 | When | Goes off when | The agent |
 |---|---|---|
@@ -52,7 +52,8 @@ Some things Paperclip does not tell plugins, so there is no alert for them:
 
 ## Magic words
 
-They work in a title, a message and a link.
+They work in a title, a message and a link. The page lists the ones each trigger
+has, and a click puts one where you were typing.
 
 | Word | Becomes |
 |---|---|
@@ -71,8 +72,9 @@ They work in a title, a message and a link.
 **A word becomes nothing when there is no such thing**: a goal has no task, a
 person's comment has no agent.
 
-**A misspelled word is not saved.** The page marks the field and lists the words
-there are. The same goes for a `{` that starts no word.
+**A wrong word is not saved.** The page says which one it is and what it was
+probably meant to be. The same goes for a word that the trigger does not have,
+and for a `{` that starts no word.
 
 A title is cut at 200 characters, and a message at 1000.
 
@@ -106,13 +108,38 @@ What each one does can be changed in your phone's settings.
 |---|---|
 | **Topic** | Where alerts go when they have no topic of their own. Whoever knows it can read them, so make it long and random |
 | **Server** | `https://ntfy.sh`, or your own. A private address works |
-| **Access token** | For a server or a topic that asks for one. It is kept as a Paperclip secret: choose one from the list, or make one with the + button. The form also offers to paste the token itself, which is refused: Paperclip would keep it as plain text |
+| **Access token** | For a server or a topic that asks for one. It is one of the company's secrets, which are made in **Settings**, **Secrets** |
 | **Seconds between alerts about the same agent** | After an alert about an agent, the next ones about it are dropped for this long, so that a burst is one alert. A more important alert is sent anyway. 0 sends them all |
 | **Also alert when a person moves the task** | Whether an agent counts as waiting or blocked when a person moved its task to In review or Blocked. Off, since that person knows already |
 
 The wait is separate for each topic, and there is none when no agent is
 involved. When several alerts are for the same event, the most important goes
 first.
+
+## Through the API
+
+Settings can also be saved with `POST /api/plugins/paperclip-plugin-notify/config`:
+
+```json
+{
+  "companyId": "0c0f1c9e-2f0a-4b6e-9d55-0a1b2c3d4e5f",
+  "configJson": {
+    "topic": "a-long-random-topic",
+    "alerts": [
+      {
+        "when": "run-failed",
+        "onlyFor": "8d1b7a52-61c4-4d0e-a3f7-5e9c2b8f1a60",
+        "title": "{agent.name} failed at {task.id}",
+        "message": "{error}",
+        "importance": "high"
+      }
+    ]
+  }
+}
+```
+
+`when` and `importance` take the ids in [`src/alerts.ts`](../src/alerts.ts), and
+`onlyFor` the id of an agent or a project.
 
 ## What ntfy gets
 

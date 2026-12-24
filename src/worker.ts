@@ -1,8 +1,9 @@
 import { definePlugin, type PluginContext, type PluginEvent, runWorker } from "@paperclipai/plugin-sdk";
+import { type Alert, WHEN } from "./alerts.ts";
 import { type Details, type Happening, lookUp } from "./happening.ts";
 import { Limit } from "./limit.ts";
 import { type Notification, PRIORITIES, publish } from "./ntfy.ts";
-import { type Alert, type Settings, settingsFrom } from "./settings.ts";
+import { type Settings, settingsFrom } from "./settings.ts";
 import { TRIGGERS } from "./triggers.ts";
 import { fill, type Values, valuesOf } from "./words.ts";
 
@@ -38,10 +39,8 @@ async function alertAbout(ctx: PluginContext, limit: Limit, event: PluginEvent<D
   }
 }
 
-function isAbout({ about = "" }: Alert, { agent, project }: Happening): boolean {
-  const wanted = about.trim().toLowerCase();
-  const names = [agent?.name, agent?.id, project?.name, project?.id];
-  return !wanted || names.some(name => name?.toLowerCase() === wanted);
+function isAbout({ onlyFor }: Alert, { agent, project }: Happening): boolean {
+  return !onlyFor || onlyFor === agent?.id || onlyFor === project?.id;
 }
 
 /** The order that leaves the limit to hold back the less important ones. */
@@ -51,7 +50,7 @@ function mostImportantFirst(one: Alert, other: Alert): number {
 
 async function send(ctx: PluginContext, limit: Limit, settings: Settings, alert: Alert, happening: Happening): Promise<void> {
   const { event, agent } = happening;
-  const topic = alert.otherTopic || settings.topic;
+  const topic = alert.topic || settings.topic;
   const priority = PRIORITIES[alert.importance];
   const burst = `${agent?.id} ${topic}`;
   if (agent && !limit.allows(burst, priority, settings.secondsBetweenAlerts)) return;
@@ -67,11 +66,11 @@ async function send(ctx: PluginContext, limit: Limit, settings: Settings, alert:
 }
 
 function textOf(alert: Alert, values: Values): Pick<Notification, "title" | "message" | "click"> {
-  const { when, title = "", message = "", openLink = "" } = alert;
+  const { when, title = "", message = "", link = "" } = alert;
   return {
     title: shorten(fill(title, values), LONGEST_TITLE) || undefined,
-    message: shorten(fill(message, values), LONGEST_MESSAGE) || when,
-    click: fill(openLink, values, encodeURIComponent) || undefined,
+    message: shorten(fill(message, values), LONGEST_MESSAGE) || WHEN[when].label,
+    click: fill(link, values, encodeURIComponent) || undefined,
   };
 }
 

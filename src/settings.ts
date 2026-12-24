@@ -1,18 +1,5 @@
 import type { EnvSecretRefBinding } from "@paperclipai/plugin-sdk";
-import { FIRST_ALERTS, type IMPORTANCES, NTFY_SH, ONE_MINUTE_SECONDS, type TRIGGERS } from "./manifest.ts";
-
-export type When = (typeof TRIGGERS)[number];
-export type Importance = (typeof IMPORTANCES)[number];
-
-export interface Alert {
-  when: When;
-  about?: string;
-  title?: string;
-  message?: string;
-  openLink?: string;
-  importance: Importance;
-  otherTopic?: string;
-}
+import type { Alert } from "./alerts.ts";
 
 export interface Settings {
   topic: string;
@@ -23,14 +10,32 @@ export interface Settings {
   alertWhenAPersonMovesTasks: boolean;
 }
 
-/** The settings as the page saved them, with what was left empty filled in. */
-export function settingsFrom(saved: Partial<Settings>): Settings {
-  return {
-    topic: saved.topic ?? "",
-    alerts: saved.alerts ?? FIRST_ALERTS,
-    server: saved.server || NTFY_SH,
-    accessToken: saved.accessToken || null,
-    secondsBetweenAlerts: saved.secondsBetweenAlerts ?? ONE_MINUTE_SECONDS,
-    alertWhenAPersonMovesTasks: saved.alertWhenAPersonMovesTasks ?? false,
-  };
+/** What somebody who fills in just a topic gets. */
+export const DEFAULTS: Settings = {
+  topic: "",
+  alerts: [
+    { when: "agent-writes", title: "{agent.name}", message: "wrote to you", importance: "normal" },
+    { when: "agent-waits", title: "{agent.name}", message: "waits for your answer", importance: "normal" },
+    { when: "agent-blocked", title: "{agent.name}", message: "is blocked", importance: "normal" },
+  ],
+  server: "https://ntfy.sh",
+  accessToken: null,
+  secondsBetweenAlerts: 60,
+  alertWhenAPersonMovesTasks: false,
+};
+
+/** The settings as they were saved, with what was left out filled in. */
+export function settingsFrom(saved: Partial<Settings> | null): Settings {
+  const filledIn = withoutEmpty(saved ?? {});
+  return { ...DEFAULTS, ...filledIn };
+}
+
+/** The settings as they get saved, without what was left empty. */
+export function toSave(settings: Settings): Partial<Settings> {
+  return { ...withoutEmpty(settings), alerts: settings.alerts.map(withoutEmpty) as Alert[] };
+}
+
+function withoutEmpty<T extends object>(values: T): Partial<T> {
+  const filled = Object.entries(values).filter(([, value]) => value !== "" && value !== null && value !== undefined);
+  return Object.fromEntries(filled) as Partial<T>;
 }

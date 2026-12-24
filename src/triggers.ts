@@ -1,5 +1,6 @@
+import type { When } from "./alerts.ts";
 import { type EventType, type Happening, newStatus, TASK_MOVED } from "./happening.ts";
-import type { Settings, When } from "./settings.ts";
+import type { Settings } from "./settings.ts";
 
 interface Trigger {
   events: EventType[];
@@ -11,51 +12,51 @@ const BUDGET_CROSSED: EventType[] = ["budget.incident.opened"];
 
 /** Which of Paperclip's events make each trigger go off. */
 export const TRIGGERS: Record<When, Trigger> = {
-  "An agent writes in a chat": {
+  "agent-writes": {
     events: COMMENT_WRITTEN,
     happened: happening => isChat(happening) && isByAgent(happening) && !isReceipt(happening),
   },
-  "An agent waits for an answer": {
+  "agent-waits": {
     events: TASK_MOVED,
     happened: (happening, settings) => wasLeft(happening, "in_review", settings) && !isWithAnotherAgent(happening),
   },
-  "An agent is blocked": {
+  "agent-blocked": {
     events: TASK_MOVED,
     happened: (happening, settings) => wasLeft(happening, "blocked", settings),
   },
-  "An agent asks for approval": {
+  "agent-asks-approval": {
     events: ["approval.created"],
     happened: isByAgent,
   },
 
-  "A task is created": {
+  "task-created": {
     events: ["issue.created"],
     happened: isTask,
   },
-  "A task is finished": {
+  "task-finished": {
     events: TASK_MOVED,
     happened: happening => isTask(happening) && newStatus(happening) === "done",
   },
-  "A task changes status": {
+  "task-moved": {
     events: TASK_MOVED,
     happened: happening => isTask(happening) && newStatus(happening) !== null,
   },
-  "A task gets a comment": {
+  "task-commented": {
     events: COMMENT_WRITTEN,
     happened: happening => isTask(happening) && !isReceipt(happening),
   },
 
-  "A run starts": { events: ["agent.run.started"], happened: always },
-  "A run finishes": { events: ["agent.run.finished"], happened: always },
-  "A run fails": { events: ["agent.run.failed"], happened: always },
+  "run-started": { events: ["agent.run.started"], happened: always },
+  "run-finished": { events: ["agent.run.finished"], happened: always },
+  "run-failed": { events: ["agent.run.failed"], happened: always },
 
-  "A budget runs low": { events: BUDGET_CROSSED, happened: happening => !stopsTheWork(happening) },
-  "A budget runs out": { events: BUDGET_CROSSED, happened: stopsTheWork },
+  "budget-low": { events: BUDGET_CROSSED, happened: happening => !stopsTheWork(happening) },
+  "budget-out": { events: BUDGET_CROSSED, happened: stopsTheWork },
 
-  "A goal is created": { events: ["goal.created"], happened: always },
-  "A goal changes": { events: ["goal.updated"], happened: always },
-  "A project is created": { events: ["project.created"], happened: always },
-  "A project changes": { events: ["project.updated"], happened: always },
+  "goal-created": { events: ["goal.created"], happened: always },
+  "goal-changed": { events: ["goal.updated"], happened: always },
+  "project-created": { events: ["project.created"], happened: always },
+  "project-changed": { events: ["project.updated"], happened: always },
 };
 
 function always(): boolean {

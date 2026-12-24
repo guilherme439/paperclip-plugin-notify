@@ -1,8 +1,7 @@
 import type { PluginContext } from "@paperclipai/plugin-sdk";
+import type { Word } from "./alerts.ts";
 import { type Happening, newStatus } from "./happening.ts";
-import type { WORDS } from "./manifest.ts";
 
-export type Word = (typeof WORDS)[number];
 export type Values = Record<Word, string>;
 
 /** Puts what each magic word stands for in its place. */

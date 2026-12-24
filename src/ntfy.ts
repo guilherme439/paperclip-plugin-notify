@@ -1,12 +1,12 @@
-import type { Importance } from "./settings.ts";
+import type { Importance } from "./alerts.ts";
 
 /** ntfy's own numbers for how important a notification is. */
 export const PRIORITIES: Record<Importance, number> = {
-  Urgent: 5,
-  High: 4,
-  Normal: 3,
-  Low: 2,
-  Lowest: 1,
+  urgent: 5,
+  high: 4,
+  normal: 3,
+  low: 2,
+  lowest: 1,
 };
 
 const TIMEOUT_MS = 15_000;

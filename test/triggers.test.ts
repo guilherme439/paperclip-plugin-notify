@@ -1,8 +1,8 @@
 // What makes each trigger go off, and what does not.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { TRIGGERS } from "../src/manifest.ts";
-import type { Settings, When } from "../src/settings.ts";
+import { idsOf, WHEN, type When } from "../src/alerts.ts";
+import type { Settings } from "../src/settings.ts";
 import {
   ADA, approval, BOB, budget, comment, edit, goal, handOver, type Happened, move, PAPERCLIP, PERSON, project, receipt, run, taskCreated,
 } from "./events.ts";
@@ -14,7 +14,7 @@ interface Expected {
 }
 
 const EXPECTED: Record<When, Expected> = {
-  "An agent writes in a chat": {
+  "agent-writes": {
     goesOff: {
       "an agent writes in its chat": comment(ADA, "chat"),
     },
@@ -24,7 +24,7 @@ const EXPECTED: Record<When, Expected> = {
       "an agent comments on a task": comment(ADA, "task"),
     },
   },
-  "An agent waits for an answer": {
+  "agent-waits": {
     goesOff: {
       "an agent puts its task in review": move(ADA, "task", "in_progress", "in_review"),
       "Paperclip puts it there": edit(PAPERCLIP, "task", { fromStatus: "in_progress", toStatus: "in_review" }),
@@ -38,7 +38,7 @@ const EXPECTED: Record<When, Expected> = {
       "a task is blocked": move(ADA, "task", "in_progress", "blocked"),
     },
   },
-  "An agent is blocked": {
+  "agent-blocked": {
     goesOff: {
       "an agent blocks its task": move(ADA, "task", "in_progress", "blocked"),
       "Paperclip blocks it": edit(PAPERCLIP, "task", { status: "blocked", previousStatus: "in_progress" }),
@@ -49,7 +49,7 @@ const EXPECTED: Record<When, Expected> = {
       "a task is put in review": move(ADA, "task", "in_progress", "in_review"),
     },
   },
-  "An agent asks for approval": {
+  "agent-asks-approval": {
     goesOff: {
       "an agent asks": approval(ADA),
       "an agent asks, about a task": approval(ADA, ["task"]),
@@ -59,7 +59,7 @@ const EXPECTED: Record<When, Expected> = {
     },
   },
 
-  "A task is created": {
+  "task-created": {
     goesOff: {
       "a person creates one": taskCreated(PERSON, "task"),
       "an agent creates one": taskCreated(BOB, "persons-task"),
@@ -69,7 +69,7 @@ const EXPECTED: Record<When, Expected> = {
       "a task is edited": edit(PERSON, "task", { changes: {} }),
     },
   },
-  "A task is finished": {
+  "task-finished": {
     goesOff: {
       "an agent finishes it": move(ADA, "task", "in_progress", "done"),
       "a person finishes it": move(PERSON, "task", "in_review", "done"),
@@ -79,7 +79,7 @@ const EXPECTED: Record<When, Expected> = {
       "a task is cancelled": move(PERSON, "task", "in_progress", "cancelled"),
     },
   },
-  "A task changes status": {
+  "task-moved": {
     goesOff: {
       "it is changed through the API": edit(PERSON, "task", { status: "todo", changes: { status: { from: "backlog", to: "todo" } } }),
       "Paperclip decides it": edit(PAPERCLIP, "task", { fromStatus: "in_progress", toStatus: "done", changes: { assigneeAgentId: { from: "ada" } } }),
@@ -96,7 +96,7 @@ const EXPECTED: Record<When, Expected> = {
       "a chat changes status": edit(PAPERCLIP, "chat", { status: "in_review" }),
     },
   },
-  "A task gets a comment": {
+  "task-commented": {
     goesOff: {
       "an agent comments": comment(ADA, "task"),
       "a person comments": comment(PERSON, "task"),
@@ -107,7 +107,7 @@ const EXPECTED: Record<When, Expected> = {
     },
   },
 
-  "A run starts": {
+  "run-started": {
     goesOff: {
       "a run starts on a task": run("agent.run.started", "task"),
       "a run starts on nothing": run("agent.run.started", null),
@@ -117,7 +117,7 @@ const EXPECTED: Record<When, Expected> = {
       "a run is cancelled": run("agent.run.cancelled", "task"),
     },
   },
-  "A run finishes": {
+  "run-finished": {
     goesOff: {
       "a run finishes": run("agent.run.finished", "task"),
     },
@@ -126,7 +126,7 @@ const EXPECTED: Record<When, Expected> = {
       "a run is cancelled": run("agent.run.cancelled", "task"),
     },
   },
-  "A run fails": {
+  "run-failed": {
     goesOff: {
       "a run fails": run("agent.run.failed", "task", { error: "Process exited with code 1" }),
     },
@@ -136,7 +136,7 @@ const EXPECTED: Record<When, Expected> = {
     },
   },
 
-  "A budget runs low": {
+  "budget-low": {
     goesOff: {
       "an agent's budget crosses its warning": budget("agent", "ada"),
       "the company's does": budget("company", "company-1"),
@@ -145,7 +145,7 @@ const EXPECTED: Record<When, Expected> = {
       "a budget stops the work": budget("agent", "ada", "approval-1"),
     },
   },
-  "A budget runs out": {
+  "budget-out": {
     goesOff: {
       "a budget stops the work until somebody approves": budget("agent", "ada", "approval-1"),
       "a budget stops the work": budget("project", "website", null),
@@ -155,19 +155,19 @@ const EXPECTED: Record<When, Expected> = {
     },
   },
 
-  "A goal is created": {
+  "goal-created": {
     goesOff: { "a goal is created": goal("goal.created") },
     staysQuiet: { "a goal changes": goal("goal.updated") },
   },
-  "A goal changes": {
+  "goal-changed": {
     goesOff: { "a goal changes": goal("goal.updated") },
     staysQuiet: { "a goal is created": goal("goal.created") },
   },
-  "A project is created": {
+  "project-created": {
     goesOff: { "a project is created": project("project.created") },
     staysQuiet: { "a project changes": project("project.updated") },
   },
-  "A project changes": {
+  "project-changed": {
     goesOff: { "a project changes": project("project.updated") },
     staysQuiet: { "a project is created": project("project.created") },
   },
@@ -183,14 +183,14 @@ async function paperclipThatAlerts(when: When, settings: Partial<Settings> = {})
   return Paperclip.withPlugin({
     topic: "garden",
     server: ntfy.address,
-    alerts: [{ when, message: "It happened", importance: "Normal" }],
+    alerts: [{ when, message: "It happened", importance: "normal" }],
     ...settings,
   });
 }
 
-for (const when of TRIGGERS) {
+for (const when of idsOf(WHEN)) {
   for (const [what, happened] of Object.entries(EXPECTED[when].goesOff)) {
-    test(`"${when}" goes off when ${what}`, async () => {
+    test(`"${WHEN[when].label}" goes off when ${what}`, async () => {
       const paperclip = await paperclipThatAlerts(when);
       await paperclip.happens(happened);
       assert.deepEqual(ntfy.texts, [{ message: "It happened" }]);
@@ -199,7 +199,7 @@ for (const when of TRIGGERS) {
   }
 
   for (const [what, happened] of Object.entries(EXPECTED[when].staysQuiet)) {
-    test(`"${when}" stays quiet when ${what}`, async () => {
+    test(`"${WHEN[when].label}" stays quiet when ${what}`, async () => {
       const paperclip = await paperclipThatAlerts(when);
       await paperclip.happens(happened);
       assert.deepEqual(ntfy.requests, []);
@@ -208,8 +208,8 @@ for (const when of TRIGGERS) {
   }
 }
 
-for (const [when, status] of [["An agent waits for an answer", "in_review"], ["An agent is blocked", "blocked"]] as const) {
-  test(`"${when}" goes off for what a person does too, if the settings say so`, async () => {
+for (const [when, status] of [["agent-waits", "in_review"], ["agent-blocked", "blocked"]] as const) {
+  test(`"${WHEN[when].label}" goes off for what a person does too, if the settings say so`, async () => {
     const paperclip = await paperclipThatAlerts(when, { alertWhenAPersonMovesTasks: true });
     await paperclip.happens(move(PERSON, "task", "in_progress", status));
     assert.deepEqual(ntfy.texts, [{ message: "It happened" }]);

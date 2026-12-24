@@ -1,7 +1,8 @@
 // What reaches ntfy once a trigger goes off, and what is held back.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, mock, test } from "node:test";
-import type { Alert, Importance, Settings } from "../src/settings.ts";
+import type { Alert, Importance } from "../src/alerts.ts";
+import type { Settings } from "../src/settings.ts";
 import { ADA, BOB, budget, comment, goal, move, PERSON, run } from "./events.ts";
 import { Ntfy, Paperclip } from "./stand-ins.ts";
 
@@ -20,8 +21,8 @@ async function paperclipWith(settings: Partial<Settings>): Promise<Paperclip> {
   return Paperclip.withPlugin({ topic: "garden", server: ntfy.address, ...settings });
 }
 
-const onComment = (alert: Partial<Alert> = {}): Alert => ({ when: "A task gets a comment", message: "New comment", importance: "Normal", ...alert });
-const onBlocked = (alert: Partial<Alert> = {}): Alert => ({ when: "An agent is blocked", message: "Blocked", importance: "Normal", ...alert });
+const onComment = (alert: Partial<Alert> = {}): Alert => ({ when: "task-commented", message: "New comment", importance: "normal", ...alert });
+const onBlocked = (alert: Partial<Alert> = {}): Alert => ({ when: "agent-blocked", message: "Blocked", importance: "normal", ...alert });
 const messages = () => ntfy.texts.map(({ message }) => message);
 const topics = () => ntfy.requests.map(({ body }) => body.topic);
 
@@ -65,7 +66,7 @@ test("nothing is sent without a topic, without alerts, or for a company with no 
 });
 
 test("a task that Paperclip hides from plugins is never alerted", async () => {
-  const paperclip = await paperclipWith({ alerts: [onComment(), { ...onComment(), when: "A run fails" }] });
+  const paperclip = await paperclipWith({ alerts: [onComment(), { ...onComment(), when: "run-failed" }] });
   await paperclip.happens(comment(ADA, "private-task"));
   await paperclip.happens(run("agent.run.failed", "private-task", { error: "It has a name in it" }));
   assert.deepEqual(ntfy.requests, []);
@@ -74,7 +75,7 @@ test("a task that Paperclip hides from plugins is never alerted", async () => {
 test("fields that were emptied count as left out", async () => {
   const paperclip = await paperclipWith({
     accessToken: "" as never,
-    alerts: [onComment({ about: "", title: "", message: "", openLink: "", otherTopic: "" })],
+    alerts: [onComment({ onlyFor: "", title: "", message: "", link: "", topic: "" })],
   });
   await paperclip.happens(comment(ADA, "task"));
   assert.deepEqual(ntfy.requests[0]?.body, { topic: "garden", priority: 3, message: "A task gets a comment" });
@@ -93,13 +94,13 @@ test("a long title or message is cut, and never in the middle of a character", a
 });
 
 test("the values in a link are encoded, and the link itself is not", async () => {
-  const openLink = "https://paperclip.example/{company.key}/issues/{task.id}?from={company.name}&about={task.title}";
-  const paperclip = await paperclipWith({ alerts: [onComment({ openLink })] });
+  const link = "https://paperclip.example/{company.key}/issues/{task.id}?from={company.name}&about={task.title}";
+  const paperclip = await paperclipWith({ alerts: [onComment({ link })] });
   await paperclip.happens(comment(ADA, "task"));
   assert.equal(ntfy.requests[0]?.body.click, "https://paperclip.example/ACM/issues/ACM-12?from=Acme%20%26%20Sons&about=Fix%20the%20login%20page");
 });
 
-const PRIORITIES: Record<Importance, number> = { Urgent: 5, High: 4, Normal: 3, Low: 2, Lowest: 1 };
+const PRIORITIES: Record<Importance, number> = { urgent: 5, high: 4, normal: 3, low: 2, lowest: 1 };
 
 for (const [importance, priority] of Object.entries(PRIORITIES)) {
   test(`${importance} is ntfy's priority ${priority}`, async () => {
@@ -109,9 +110,9 @@ for (const [importance, priority] of Object.entries(PRIORITIES)) {
   });
 }
 
-for (const about of ["Ada", " ada ", "Website", "website"]) {
-  test(`an alert only for "${about}" is for what is about it`, async () => {
-    const paperclip = await paperclipWith({ alerts: [onComment({ about })], secondsBetweenAlerts: 0 });
+for (const onlyFor of ["ada", "website"]) {
+  test(`an alert only for "${onlyFor}" is for what is about it`, async () => {
+    const paperclip = await paperclipWith({ alerts: [onComment({ onlyFor })], secondsBetweenAlerts: 0 });
     await paperclip.happens(comment(ADA, "task"));
     await paperclip.happens(comment(BOB, "bobs-task"));
     assert.equal(ntfy.requests.length, 1);
@@ -119,7 +120,7 @@ for (const about of ["Ada", " ada ", "Website", "website"]) {
 }
 
 test("an alert only for a project is also for what people do in it, and one for an agent is not", async () => {
-  const paperclip = await paperclipWith({ alerts: [onComment({ about: "Website", message: "project" }), onComment({ about: "Ada", message: "agent" })] });
+  const paperclip = await paperclipWith({ alerts: [onComment({ onlyFor: "website", message: "project" }), onComment({ onlyFor: "ada", message: "agent" })] });
   await paperclip.happens(comment(PERSON, "task"));
   assert.deepEqual(messages(), ["project"]);
 });
@@ -151,7 +152,7 @@ test("the wait is the one in the settings, and 0 is none", async () => {
 });
 
 test("agents do not hold each other back, and neither do topics", async () => {
-  const paperclip = await paperclipWith({ alerts: [onComment(), onBlocked({ otherTopic: "greenhouse" })] });
+  const paperclip = await paperclipWith({ alerts: [onComment(), onBlocked({ topic: "greenhouse" })] });
   await paperclip.happens(comment(ADA, "task"));
   await paperclip.happens(comment(BOB, "bobs-task"));
   await paperclip.happens(move(ADA, "task", "in_progress", "blocked"));
@@ -159,8 +160,8 @@ test("agents do not hold each other back, and neither do topics", async () => {
 });
 
 test("what no agent is behind is not held back", async () => {
-  const onGoal: Alert = { when: "A goal is created", message: "New goal", importance: "Normal" };
-  const onBudget: Alert = { when: "A budget runs low", message: "Low budget", importance: "Normal" };
+  const onGoal: Alert = { when: "goal-created", message: "New goal", importance: "normal" };
+  const onBudget: Alert = { when: "budget-low", message: "Low budget", importance: "normal" };
   const paperclip = await paperclipWith({ alerts: [onGoal, onBudget] });
   await paperclip.happens(goal("goal.created"));
   await paperclip.happens(budget("company", "company-1"));
@@ -168,7 +169,7 @@ test("what no agent is behind is not held back", async () => {
 });
 
 test("a more important alert does not wait, and a less important one does after it", async () => {
-  const paperclip = await paperclipWith({ alerts: [onComment(), onBlocked({ importance: "High" })] });
+  const paperclip = await paperclipWith({ alerts: [onComment(), onBlocked({ importance: "high" })] });
   await paperclip.happens(comment(ADA, "task"));
   await paperclip.happens(move(ADA, "task", "in_progress", "blocked"));
   await paperclip.happens(comment(ADA, "task"));
@@ -176,8 +177,8 @@ test("a more important alert does not wait, and a less important one does after 
 });
 
 test("of the alerts about one event, the most important is sent, once to each topic", async () => {
-  const onAnyMove: Alert = { when: "A task changes status", message: "Moved", importance: "Low" };
-  const paperclip = await paperclipWith({ alerts: [onAnyMove, onBlocked(), onBlocked({ otherTopic: "greenhouse" })] });
+  const onAnyMove: Alert = { when: "task-moved", message: "Moved", importance: "low" };
+  const paperclip = await paperclipWith({ alerts: [onAnyMove, onBlocked(), onBlocked({ topic: "greenhouse" })] });
   await paperclip.happens(move(ADA, "task", "in_progress", "blocked"));
   assert.deepEqual(messages(), ["Blocked", "Blocked"]);
   assert.deepEqual(topics(), ["garden", "greenhouse"]);
@@ -196,7 +197,7 @@ test("when ntfy refuses an alert the log says why, and the next one does not wai
 });
 
 test("a refused alert does not stop the others about the same event", async () => {
-  const paperclip = await paperclipWith({ alerts: [onComment(), onComment({ otherTopic: "greenhouse" })] });
+  const paperclip = await paperclipWith({ alerts: [onComment(), onComment({ topic: "greenhouse" })] });
   ntfy.answer = { status: 500 };
   await paperclip.happens(comment(ADA, "task"));
   assert.deepEqual(topics(), ["garden", "greenhouse"]);
