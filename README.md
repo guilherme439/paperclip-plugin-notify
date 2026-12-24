@@ -1,33 +1,28 @@
-# paperclip-plugin-notify
+<p align="center">
+  <img src="docs/images/icon.svg" width="96" alt="">
+</p>
 
-Push notifications on your phone from [Paperclip](https://github.com/paperclipai/paperclip),
-the dashboard that runs AI agents. They are sent through [ntfy](https://ntfy.sh),
-which is free, needs no account, and can run on your own server.
+<h1 align="center">Paperclip Notify</h1>
 
-An agent with a question waits until somebody looks at the dashboard. With this
-plugin, your phone tells you:
+<p align="center">
+  <img src="https://img.shields.io/badge/Paperclip-plugin-6366f1" alt="Paperclip plugin">
+  <a href="https://ntfy.sh"><img src="https://img.shields.io/badge/ntfy-317F6F?logo=ntfy&logoColor=white" alt="ntfy"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748b" alt="MIT license"></a>
+</p>
 
-> **Ada**<br>
-> waits for your answer
+Push notifications on your phone when an agent writes to you, waits for your
+answer or is blocked. They come through [ntfy](https://ntfy.sh), which is free,
+needs no account, and can run on your own server.
 
-You get that, and the same when an agent writes to you or is blocked, as soon as
-you choose a topic. Every alert can be changed, and you can add your own. This
-one is for the failed runs of one project, and a tap on it opens the task:
+- **One field to start.** Choose a topic, subscribe to it on your phone, done.
+- **Alerts for anything.** Failed runs, finished tasks, budgets, goals: for
+  everything, or for one agent or project.
+- **Your own words.** `{agent.name} failed at {task.id}` becomes "Ada failed at
+  ABC-12", and a tap can open the task.
+- **Private by default.** Alerts say nothing about your work unless you put the
+  word for it in them.
 
-| | |
-|---|---|
-| **When** | A run fails |
-| **Only for this agent or project** | Website |
-| **Title** | `{agent.name} failed at {task.id}` |
-| **Message** | `{error}` |
-| **Link to open on a tap** | `https://paperclip.example.com/{company.key}/issues/{task.id}` |
-| **Importance** | High |
-
-Alerts say nothing about your work unless you put the word for it in them.
-
-[**Every trigger, word and setting**](docs/alerts.md)
-
-[**What is planned**](docs/planned.md)
+[**Every alert, word and setting**](docs/alerts.md) · [**What is planned**](docs/planned.md)
 
 ## Install
 
@@ -48,8 +43,8 @@ paperclipai plugin install ./paperclip-plugin-notify
 
 Then:
 
-1. In Paperclip, open **Settings**, **System plugins**, **Phone notifications**.
-   Fill in a **Topic** and save.
+1. Open **Settings**, **System plugins**, **Phone notifications**, fill in a
+   **Topic** and save.
 2. On your phone, install the [ntfy app](https://docs.ntfy.sh/subscribe/phone/)
    and subscribe to the same topic.
 
@@ -79,7 +74,8 @@ npm test
 ```
 
 The tests run the whole plugin against stand-ins for Paperclip and ntfy, and
-send nothing anywhere. To make a release, see [Releasing](docs/releasing.md).
+send nothing anywhere. Work goes to the `develop` branch, and `main` has the
+releases: see [Releasing](docs/releasing.md).
 
 ## License
 
