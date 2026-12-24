@@ -5,7 +5,7 @@
 <h1 align="center">Paperclip Notify</h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Paperclip-plugin-6366f1" alt="Paperclip plugin">
+  <a href="https://github.com/paperclipai/paperclip"><img src="https://img.shields.io/badge/Paperclip-plugin-6366f1" alt="Paperclip plugin"></a>
   <a href="https://ntfy.sh"><img src="https://img.shields.io/badge/ntfy-317F6F?logo=ntfy&logoColor=white" alt="ntfy"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748b" alt="MIT license"></a>
 </p>
