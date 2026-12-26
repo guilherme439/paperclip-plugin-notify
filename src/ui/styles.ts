@@ -53,6 +53,7 @@ export const STYLES = `
   display: inline-flex; gap: 6px; align-items: center; max-width: 240px; margin-bottom: -1px; padding: 8px 12px;
   border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted-foreground);
 }
+.notify .notify-tab:hover:enabled { background: transparent; color: var(--foreground); }
 .notify .notify-tab > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notify .notify-tab[aria-selected=true] { color: var(--foreground); border-bottom-color: var(--foreground); }
 .notify .notify-tab:focus-visible { outline-offset: -2px; }

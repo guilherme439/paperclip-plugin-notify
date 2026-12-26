@@ -74,7 +74,9 @@ export function AlertEditor({ alert, problems, insist, isOpen, choices, onToggle
           </div>
         </div>
 
-        <TextField label="Link to open on a tap" value={link} {...textField("link")} />
+        <div className="notify-wide">
+          <TextField label="Link to open on a tap" value={link} {...textField("link")} />
+        </div>
       </div>
       <button type="button" className="notify-remove" onClick={onRemove}>Remove</button>
     </details>
