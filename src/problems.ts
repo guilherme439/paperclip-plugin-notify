@@ -1,9 +1,10 @@
 import { type Alert, WHEN, WORDS } from "./alerts.ts";
-import type { Settings } from "./settings.ts";
+import { type Settings, type Topic } from "./settings.ts";
 
 /** What is wrong with each field, in words for the person who fills it in. */
 export type AlertProblems = Partial<Record<keyof Alert, string>>;
-export type Problems = Partial<Record<Exclude<keyof Settings, "alerts">, string>> & { alerts: AlertProblems[] };
+export type TopicProblems = { topic?: string; alerts: AlertProblems[] };
+export type Problems = Partial<Record<"server" | "accessToken" | "secondsBetweenAlerts", string>> & { topics: TopicProblems[] };
 
 const TOPIC = /^[-_A-Za-z0-9]{1,64}$/;
 const SERVER = /^https?:\/\/[^/\s]+\/?$/;
@@ -12,33 +13,47 @@ const MOST_LETTERS_WRONG = 3;
 
 /** Everything to fix before saving. The ids are those of the agents, projects and secrets there are. */
 export function problemsOf(settings: Settings, ids: ReadonlySet<string>): Problems {
-  const { topic, server, accessToken, secondsBetweenAlerts, alerts } = settings;
+  const { topics, server, accessToken, secondsBetweenAlerts } = settings;
   return withoutUndefined({
-    topic: topic ? problemOfTopic(topic) : "Fill in a topic.",
     server: SERVER.test(server) ? undefined : "Write an address such as https://ntfy.example.com.",
     accessToken: accessToken && !ids.has(accessToken.secretId) ? "This secret is gone. Pick another." : undefined,
     secondsBetweenAlerts: secondsBetweenAlerts >= 0 ? undefined : "Write 0 or more.",
+    topics: topics.map((topic, index) => problemsOfTopic(topic, topics.filter((_, other) => other !== index), ids)),
+  });
+}
+
+export function areThereProblems({ topics, ...others }: Problems): boolean {
+  return Object.keys(others).length > 0 || topics.some(isThereAProblemIn);
+}
+
+export function isThereAProblemIn({ alerts, ...others }: TopicProblems): boolean {
+  return Object.keys(others).length > 0 || alerts.some(alert => Object.keys(alert).length > 0);
+}
+
+function problemsOfTopic({ topic, alerts }: Topic, others: readonly Topic[], ids: ReadonlySet<string>): TopicProblems {
+  return withoutUndefined({
+    topic: problemOfTopic(topic, others),
     alerts: alerts.map(alert => problemsOfAlert(alert, ids)),
   });
 }
 
-export function areThereProblems({ alerts, ...others }: Problems): boolean {
-  return Object.keys(others).length > 0 || alerts.some(alert => Object.keys(alert).length > 0);
+function problemOfTopic(topic: string, others: readonly Topic[]): string | undefined {
+  if (!topic) return "Fill in a topic.";
+  if (!TOPIC.test(topic)) return "Use only letters, numbers, - and _, up to 64.";
+
+  const same = others.find(other => other.topic === topic);
+  if (!same) return undefined;
+  return `${same.name ? `"${same.name}"` : "Another topic"} has this topic too. Each one needs its own.`;
 }
 
 function problemsOfAlert(alert: Alert, ids: ReadonlySet<string>): AlertProblems {
-  const { onlyFor, title = "", message = "", link = "", topic } = alert;
+  const { onlyFor, title = "", message = "", link = "" } = alert;
   return withoutUndefined({
     onlyFor: onlyFor && !ids.has(onlyFor) ? "This agent or project is gone. Pick another." : undefined,
     title: problemOfText(title, alert),
     message: problemOfText(message, alert),
     link: problemOfText(link, alert),
-    topic: topic ? problemOfTopic(topic) : undefined,
   });
-}
-
-function problemOfTopic(topic: string): string | undefined {
-  return TOPIC.test(topic) ? undefined : "Use only letters, numbers, - and _, up to 64.";
 }
 
 /** The first word in it that is misspelled, or that means nothing for this alert. */

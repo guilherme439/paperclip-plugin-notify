@@ -59,7 +59,6 @@ export interface Alert {
   message?: string;
   link?: string;
   importance: Importance;
-  topic?: string;
 }
 
 export function idsOf<Id extends string>(choices: Record<Id, unknown>): Id[] {

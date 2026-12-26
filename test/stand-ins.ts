@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Agent, Company, Goal, Issue, IssueComment, Project } from "@paperclipai/plugin-sdk";
 import { createTestHarness, type TestHarness } from "@paperclipai/plugin-sdk/testing";
 import manifest from "../src/manifest.ts";
-import type { Settings } from "../src/settings.ts";
+import type { Saved } from "../src/settings.ts";
 import plugin from "../src/worker.ts";
 import type { Happened } from "./events.ts";
 
@@ -73,7 +73,7 @@ export class Ntfy {
 export class Paperclip {
   private readonly harness: TestHarness;
 
-  private constructor(settings: Partial<Settings>) {
+  private constructor(settings: Saved) {
     this.harness = createTestHarness({ manifest });
     this.harness.seed({
       companies: companies as Company[],
@@ -88,7 +88,7 @@ export class Paperclip {
   }
 
   /** One with the plugin installed, and these settings saved. */
-  static async withPlugin(settings: Partial<Settings>): Promise<Paperclip> {
+  static async withPlugin(settings: Saved): Promise<Paperclip> {
     const paperclip = new Paperclip(settings);
     await plugin.definition.setup(paperclip.harness.ctx);
     return paperclip;

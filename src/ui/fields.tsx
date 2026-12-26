@@ -14,14 +14,15 @@ interface TextFieldProps extends FieldProps {
   type?: "text" | "number";
   lines?: number;
   placeholder?: string;
+  autoFocus?: boolean;
   onSelect?(event: SyntheticEvent<TextControl>): void;
 }
 
 export type TextControl = HTMLInputElement | HTMLTextAreaElement;
 
-export function TextField({ type = "text", lines = 1, placeholder, onSelect, ...field }: TextFieldProps) {
+export function TextField({ type = "text", lines = 1, placeholder, autoFocus, onSelect, ...field }: TextFieldProps) {
   const { control, frame } = useField(field);
-  const typed = { ...control, placeholder, onSelect, onChange: (event: { target: TextControl }) => field.onChange(event.target.value) };
+  const typed = { ...control, placeholder, autoFocus, onSelect, onChange: (event: { target: TextControl }) => field.onChange(event.target.value) };
   return (
     <Frame {...frame}>
       {lines > 1 ? <textarea {...typed} rows={lines} /> : <input {...typed} type={type} autoComplete="off" spellCheck={false} />}

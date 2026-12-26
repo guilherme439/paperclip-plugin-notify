@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, mock, test } from "node:test";
 import type { Alert, Importance } from "../src/alerts.ts";
-import type { Settings } from "../src/settings.ts";
+import { type Saved, settingsFrom, toSave } from "../src/settings.ts";
 import { ADA, BOB, budget, comment, goal, move, PERSON, run } from "./events.ts";
 import { Ntfy, Paperclip } from "./stand-ins.ts";
 
@@ -17,12 +17,15 @@ beforeEach(() => {
 });
 after(() => ntfy.stop());
 
-async function paperclipWith(settings: Partial<Settings>): Promise<Paperclip> {
+/** An alert as the settings saved before there were topics have it, which could name a topic of its own. */
+type SavedAlert = Alert & { topic?: string };
+
+async function paperclipWith(settings: Saved): Promise<Paperclip> {
   return Paperclip.withPlugin({ topic: "garden", server: ntfy.address, ...settings });
 }
 
-const onComment = (alert: Partial<Alert> = {}): Alert => ({ when: "task-commented", message: "New comment", importance: "normal", ...alert });
-const onBlocked = (alert: Partial<Alert> = {}): Alert => ({ when: "agent-blocked", message: "Blocked", importance: "normal", ...alert });
+const onComment = (alert: Partial<SavedAlert> = {}): SavedAlert => ({ when: "task-commented", message: "New comment", importance: "normal", ...alert });
+const onBlocked = (alert: Partial<SavedAlert> = {}): SavedAlert => ({ when: "agent-blocked", message: "Blocked", importance: "normal", ...alert });
 const messages = () => ntfy.texts.map(({ message }) => message);
 const topics = () => ntfy.requests.map(({ body }) => body.topic);
 
@@ -221,4 +224,152 @@ test("when ntfy cannot be reached the log says so", async () => {
   const paperclip = await paperclipWith({ server, alerts: [onComment()] });
   await paperclip.happens(comment(ADA, "task"));
   assert.deepEqual(paperclip.errors, [`An alert was not sent. ${server} cannot be reached: connect ECONNREFUSED ${server.replace("http://", "")}`]);
+});
+
+// Topics: each has the alerts that go to it.
+
+const onBlockedFor = (message: string, importance: Importance = "normal"): Alert => ({ when: "agent-blocked", message, importance });
+
+test("a topic has alerts of its own, which go to its own ntfy topic", async () => {
+  const paperclip = await paperclipWith({
+    topics: [
+      { name: "Gui", topic: "gui", alerts: [onBlockedFor("For Gui")] },
+      { name: "Backend team", topic: "backend", alerts: [onBlockedFor("For the team"), onComment()] },
+    ],
+  });
+  await paperclip.happens(move(ADA, "task", "in_progress", "blocked"));
+  await paperclip.happens(comment(BOB, "bobs-task"));
+  assert.deepEqual(ntfy.requests.map(({ body }) => [body.topic, body.message]), [["gui", "For Gui"], ["backend", "For the team"], ["backend", "New comment"]]);
+});
+
+test("an event that is for alerts in several topics gives each topic its own notification", async () => {
+  const paperclip = await paperclipWith({
+    topics: [
+      { name: "Gui", topic: "gui", alerts: [onBlockedFor("Blocked", "high")] },
+      { name: "Backend team", topic: "backend", alerts: [onBlockedFor("Blocked", "low"), onBlockedFor("Blocked again", "low")] },
+      { name: "Nobody", topic: "nobody", alerts: [onComment()] },
+    ],
+  });
+  await paperclip.happens(move(ADA, "task", "in_progress", "blocked"));
+  assert.deepEqual(ntfy.requests.map(({ body }) => [body.topic, body.priority, body.message]), [["gui", 4, "Blocked"], ["backend", 2, "Blocked"]]);
+});
+
+test("the most important alerts go first, whatever the topic", async () => {
+  const paperclip = await paperclipWith({
+    topics: [{ topic: "gui", alerts: [onBlockedFor("Low", "low")] }, { topic: "backend", alerts: [onBlockedFor("Urgent", "urgent")] }],
+  });
+  await paperclip.happens(move(ADA, "task", "in_progress", "blocked"));
+  assert.deepEqual(messages(), ["Urgent", "Low"]);
+});
+
+test("the wait between alerts about an agent is for each topic", async () => {
+  const paperclip = await paperclipWith({ topics: [{ topic: "gui", alerts: [onComment()] }, { topic: "backend", alerts: [onComment()] }] });
+  await paperclip.happens(comment(ADA, "task"));
+  await paperclip.happens(comment(ADA, "task"));
+  assert.deepEqual(topics(), ["gui", "backend"]);
+
+  mock.timers.tick(60_000);
+  await paperclip.happens(comment(ADA, "task"));
+  assert.deepEqual(topics(), ["gui", "backend", "gui", "backend"]);
+});
+
+test("a topic with no ntfy topic sends nothing, and the others do", async () => {
+  const paperclip = await paperclipWith({ topics: [{ name: "Not yet", topic: "", alerts: [onComment()] }, { topic: "backend", alerts: [onComment()] }] });
+  await paperclip.happens(comment(ADA, "task"));
+  assert.deepEqual(topics(), ["backend"]);
+});
+
+test("a topic that was saved with only its ntfy topic has the first three alerts, and one saved with none has none", async () => {
+  const paperclip = await paperclipWith({ topics: [{ topic: "gui" }, { topic: "backend", alerts: [] }], secondsBetweenAlerts: 0 });
+  await paperclip.happens(comment(ADA, "chat"));
+  await paperclip.happens(move(ADA, "task", "in_progress", "blocked"));
+  assert.deepEqual(ntfy.requests.map(({ body }) => [body.topic, body.message]), [["gui", "wrote to you"], ["gui", "is blocked"]]);
+});
+
+test("one topic's alerts only for an agent do not hold back another topic's", async () => {
+  const paperclip = await paperclipWith({
+    topics: [
+      { topic: "gui", alerts: [onComment({ onlyFor: "ada" })] },
+      { topic: "backend", alerts: [onComment({ onlyFor: "bob" })] },
+    ],
+  });
+  await paperclip.happens(comment(ADA, "task"));
+  await paperclip.happens(comment(BOB, "bobs-task"));
+  assert.deepEqual(topics(), ["gui", "backend"]);
+});
+
+test("two topics saved with the same ntfy topic are as one list of alerts, which the page does not let happen", async () => {
+  const paperclip = await paperclipWith({ topics: [{ topic: "gui", alerts: [onBlockedFor("Low", "low")] }, { topic: "gui", alerts: [onBlockedFor("High", "high")] }] });
+  await paperclip.happens(move(ADA, "task", "in_progress", "blocked"));
+  assert.deepEqual(messages(), ["High"]);
+});
+
+// Settings saved before there were topics: what they send is what their topics send.
+
+const BEFORE: Saved = {
+  topic: "garden",
+  secondsBetweenAlerts: 0,
+  alerts: [
+    onComment({ message: "A comment" }),
+    onBlocked({ importance: "high" }),
+    onBlocked({ message: "Blocked, for the greenhouse", topic: "greenhouse" }),
+    onComment({ message: "A comment for Bob", onlyFor: "bob", topic: "greenhouse", importance: "low" }),
+    onComment({ message: "Same topic as the main one", topic: "garden", importance: "urgent" }),
+    { when: "run-failed", title: "{agent.name} failed", message: "{error}", importance: "urgent", topic: "shed" },
+    { when: "task-finished", importance: "lowest" },
+    { when: "goal-created", message: "New goal", importance: "normal", topic: "" },
+  ],
+};
+
+const HAPPENINGS = [
+  comment(ADA, "task"),
+  comment(BOB, "bobs-task"),
+  comment(PERSON, "task"),
+  move(ADA, "task", "in_progress", "blocked"),
+  move(BOB, "bobs-task", "in_progress", "blocked"),
+  move(ADA, "task", "in_progress", "done"),
+  run("agent.run.failed", "task", { error: "Out of coffee" }),
+  goal("goal.created"),
+];
+
+async function sentFor(settings: Saved): Promise<string[]> {
+  ntfy.requests.length = 0;
+  const paperclip = await paperclipWith(settings);
+  for (const happening of HAPPENINGS) await paperclip.happens(happening);
+  return ntfy.requests.map(({ body }) => JSON.stringify(body)).sort();
+}
+
+/** What these settings sent when there were no topics: the output of the version before them, for these same events. */
+const EXPECTED_FROM_BEFORE = [
+  { topic: "garden", priority: 1, message: "A task is finished" },
+  { topic: "garden", priority: 3, message: "A comment" },
+  { topic: "garden", priority: 3, message: "A comment" },
+  { topic: "garden", priority: 3, message: "A comment" },
+  { topic: "garden", priority: 3, message: "New goal" },
+  { topic: "garden", priority: 4, message: "Blocked" },
+  { topic: "garden", priority: 4, message: "Blocked" },
+  { topic: "garden", priority: 5, message: "Same topic as the main one" },
+  { topic: "garden", priority: 5, message: "Same topic as the main one" },
+  { topic: "garden", priority: 5, message: "Same topic as the main one" },
+  { topic: "greenhouse", priority: 2, message: "A comment for Bob" },
+  { topic: "greenhouse", priority: 3, message: "Blocked, for the greenhouse" },
+  { topic: "greenhouse", priority: 3, message: "Blocked, for the greenhouse" },
+  { topic: "shed", priority: 5, title: "Ada failed", message: "Out of coffee" },
+].map(notification => JSON.stringify(notification)).sort();
+
+test("settings saved before there were topics send what they always did", async () => {
+  assert.deepEqual(await sentFor(BEFORE), EXPECTED_FROM_BEFORE);
+});
+
+test("and so do the same settings saved again by the page", async () => {
+  const before = await sentFor(BEFORE);
+  const saved = toSave(settingsFrom({ ...BEFORE, server: ntfy.address }));
+  assert.ok(!("topic" in saved) && !("alerts" in saved));
+  assert.deepEqual(await sentFor(saved), before);
+});
+
+test("an older alert with a topic of its own is sent to it, and one without goes to the main topic", async () => {
+  const paperclip = await paperclipWith({ topic: "garden", alerts: [onComment({ message: "Main" }), onComment({ message: "Own", topic: "greenhouse" })] });
+  await paperclip.happens(comment(ADA, "task"));
+  assert.deepEqual(ntfy.requests.map(({ body }) => [body.topic, body.message]), [["garden", "Main"], ["greenhouse", "Own"]]);
 });

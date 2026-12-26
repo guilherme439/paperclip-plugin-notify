@@ -1,4 +1,4 @@
-import type { Settings } from "../settings.ts";
+import type { Saved } from "../settings.ts";
 
 const PLUGIN = "/plugins/paperclip-plugin-notify";
 
@@ -20,7 +20,7 @@ export interface Choices {
 }
 
 export interface Loaded {
-  saved: Partial<Settings> | null;
+  saved: Saved | null;
   choices: Choices;
 }
 
@@ -28,7 +28,7 @@ export interface Loaded {
 export async function load(companyId: string): Promise<Loaded> {
   const company = `/companies/${companyId}`;
   const [config, agents, projects, secrets] = await Promise.all([
-    ask<{ configJson: Partial<Settings> } | null>(`${PLUGIN}/config?companyId=${companyId}`),
+    ask<{ configJson: Saved } | null>(`${PLUGIN}/config?companyId=${companyId}`),
     ask<Named[]>(`${company}/agents`),
     ask<Named[]>(`${company}/projects`),
     ask<Secret[]>(`${company}/secrets`),
@@ -37,7 +37,7 @@ export async function load(companyId: string): Promise<Loaded> {
   return { saved: config?.configJson ?? null, choices: { agents, projects, secrets: usable } };
 }
 
-export async function save(companyId: string, settings: Partial<Settings>): Promise<void> {
+export async function save(companyId: string, settings: Saved): Promise<void> {
   await ask(`${PLUGIN}/config`, { companyId, configJson: settings });
 }
 

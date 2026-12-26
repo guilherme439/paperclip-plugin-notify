@@ -25,17 +25,24 @@ const plugin = definePlugin({
 export default plugin;
 runWorker(plugin, import.meta.url);
 
+/** An alert, and the ntfy topic it goes to. */
+interface Delivery {
+  topic: string;
+  alert: Alert;
+}
+
 async function alertAbout(ctx: PluginContext, limit: Limit, event: PluginEvent<Details>): Promise<void> {
   const settings = settingsFrom(await ctx.config.get(event.companyId));
-  const candidates = settings.alerts.filter(({ when }) => TRIGGERS[when].events.includes(event.eventType));
-  if (!settings.topic || candidates.length === 0) return;
+  const candidates = settings.topics.flatMap(({ topic, alerts }) => (topic ? alerts.map(alert => ({ topic, alert })) : []))
+    .filter(({ alert }) => TRIGGERS[alert.when].events.includes(event.eventType));
+  if (candidates.length === 0) return;
 
   const happening = await lookUp(ctx, event);
   if (happening.isPrivate) return;
 
-  const alerts = candidates.filter(alert => TRIGGERS[alert.when].happened(happening, settings) && isAbout(alert, happening));
-  for (const alert of alerts.sort(mostImportantFirst)) {
-    await send(ctx, limit, settings, alert, happening);
+  const deliveries = candidates.filter(({ alert }) => TRIGGERS[alert.when].happened(happening, settings) && isAbout(alert, happening));
+  for (const delivery of deliveries.sort(mostImportantFirst)) {
+    await send(ctx, limit, settings, delivery, happening);
   }
 }
 
@@ -44,13 +51,12 @@ function isAbout({ onlyFor }: Alert, { agent, project }: Happening): boolean {
 }
 
 /** The order that leaves the limit to hold back the less important ones. */
-function mostImportantFirst(one: Alert, other: Alert): number {
-  return PRIORITIES[other.importance] - PRIORITIES[one.importance];
+function mostImportantFirst(one: Delivery, other: Delivery): number {
+  return PRIORITIES[other.alert.importance] - PRIORITIES[one.alert.importance];
 }
 
-async function send(ctx: PluginContext, limit: Limit, settings: Settings, alert: Alert, happening: Happening): Promise<void> {
+async function send(ctx: PluginContext, limit: Limit, settings: Settings, { topic, alert }: Delivery, happening: Happening): Promise<void> {
   const { event, agent } = happening;
-  const topic = alert.topic || settings.topic;
   const priority = PRIORITIES[alert.importance];
   const burst = `${agent?.id} ${topic}`;
   if (agent && !limit.allows(burst, priority, settings.secondsBetweenAlerts)) return;

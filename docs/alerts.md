@@ -1,7 +1,42 @@
 # Alerts
 
-The plugin has one list of alerts, in its settings page. Each company in
+The plugin sends alerts to one or more [topics](#topics), and each topic has a
+list of alerts of its own, in the plugin's settings page. Each company in
 Paperclip has settings of its own.
+
+## Topics
+
+A topic is an ntfy topic with its own alerts. Whoever subscribes to it gets those
+alerts and no others, so for different people or groups to get different
+notifications, make a topic for each, and tell each of them to subscribe to theirs.
+
+| Field | |
+|---|---|
+| **Name** | What the settings page calls it, such as "Gui" or "Backend team". It is only for the page, and optional: without one, the page uses the topic |
+| **Topic** | What a phone subscribes to in the ntfy app. Whoever knows it can read its alerts, so make it long and random. Letters, numbers, `-` and `_`, up to 64. Two topics cannot have the same one |
+| **Alerts** | The [alerts](#an-alert) that go to it |
+
+With one topic, the page is just its topic and its alerts. **Add a topic** gives
+the page a tab for each, and a new topic starts with the same three alerts as a
+new install. **Remove this topic** asks first, since its alerts go with it, and
+there is always one topic left.
+
+When something that happens is for alerts in several topics, each topic gets its
+own notification. The topics do not hold each other back: the
+[wait between alerts](#the-other-settings) is separate for each.
+
+When something is wrong in a tab that is not open, the tab says so, and saving
+takes you to it. The [other settings](#the-other-settings) are the same for all
+topics, and have one **Save**.
+
+### Settings saved before topics
+
+What was saved before there were topics keeps working, and nobody has to save it
+again. The page shows it as topics: the main topic is the first tab, with the
+alerts that had no topic of their own, and each other topic that an alert had
+becomes a tab after it, named after the topic, with those alerts. An alert that
+had the main topic as its own is in the first tab. Which alert goes to which
+topic does not change. It is saved as topics the next time you save.
 
 ## An alert
 
@@ -13,7 +48,8 @@ Paperclip has settings of its own.
 | **Importance** | How your phone shows it: see [below](#importance) |
 | **Message** | Text, with magic words. Empty, it is the name of the trigger |
 | **Link to open on a tap** | Any address, with magic words. Empty, a tap opens the ntfy app |
-| **Topic** | Another ntfy topic for this alert, such as one that somebody else listens to. Empty, it goes to the main one |
+
+An alert goes to the topic it is in.
 
 ## Triggers
 
@@ -104,9 +140,10 @@ What each one does can be changed in your phone's settings.
 
 ## The other settings
 
+They are the same for all topics.
+
 | Setting | |
 |---|---|
-| **Topic** | Where alerts go when they have no topic of their own. Whoever knows it can read them, so make it long and random |
 | **Server** | `https://ntfy.sh`, or your own. A private address works |
 | **Access token** | For a server or a topic that asks for one. It is one of the company's secrets, which are made in **Settings**, **Secrets** |
 | **Seconds between alerts about the same agent** | After an alert about an agent, the next ones about it are dropped for this long, so that a burst is one alert. A more important alert is sent anyway. 0 sends them all |
@@ -124,28 +161,50 @@ Settings can also be saved with `POST /api/plugins/paperclip-plugin-notify/confi
 {
   "companyId": "0c0f1c9e-2f0a-4b6e-9d55-0a1b2c3d4e5f",
   "configJson": {
-    "topic": "a-long-random-topic",
-    "alerts": [
+    "topics": [
       {
-        "when": "run-failed",
-        "onlyFor": "8d1b7a52-61c4-4d0e-a3f7-5e9c2b8f1a60",
-        "title": "{agent.name} failed at {task.id}",
-        "message": "{error}",
-        "importance": "high"
+        "name": "Gui",
+        "topic": "a-long-random-topic",
+        "alerts": [
+          {
+            "when": "run-failed",
+            "onlyFor": "8d1b7a52-61c4-4d0e-a3f7-5e9c2b8f1a60",
+            "title": "{agent.name} failed at {task.id}",
+            "message": "{error}",
+            "importance": "high"
+          }
+        ]
+      },
+      {
+        "name": "Backend team",
+        "topic": "another-long-random-topic"
       }
-    ]
+    ],
+    "secondsBetweenAlerts": 120
   }
 }
 ```
 
-`when` and `importance` take the ids in [`src/alerts.ts`](../src/alerts.ts), and
-`onlyFor` the id of an agent or a project.
+- `topics` has at least one topic, and each has its `topic`. `name` is optional. A
+  topic saved without `alerts` has the three that a new install has, and one with
+  `"alerts": []` has none.
+- `when` and `importance` take the ids in [`src/alerts.ts`](../src/alerts.ts), and
+  `onlyFor` the id of an agent or a project.
+- `server`, `accessToken`, `secondsBetweenAlerts` and `alertWhenAPersonMovesTasks`
+  are for all topics, and go next to `topics`.
+- Paperclip does not check that the topics differ from each other, as the page
+  does. Two with the same `topic` get both their alerts to it, as if they were one.
+
+The form from before there were topics, with `topic` and `alerts` next to the
+other settings, and `topic` in an alert for another topic, is still taken, and read
+as [described above](#settings-saved-before-topics). Do not mix the two forms in
+one save: Paperclip refuses it.
 
 ## What ntfy gets
 
-The topic, the importance, and the title, message and link with their words
-filled in. The three alerts it starts with have the agent's name, and that it
-wrote, waits or is blocked. What was said goes to ntfy only if you use
+The topic it goes to, the importance, and the title, message and link with their
+words filled in. The three alerts a topic starts with have the agent's name, and
+that it wrote, waits or is blocked. What was said goes to ntfy only if you use
 `{comment.text}`, `{task.title}` or `{error}`.
 
 ## When an alert does not arrive

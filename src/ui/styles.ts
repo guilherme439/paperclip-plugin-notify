@@ -44,6 +44,22 @@ export const STYLES = `
 .notify header { display: flex; justify-content: space-between; align-items: baseline; }
 .notify footer { display: flex; gap: 12px; align-items: center; }
 
+.notify-topics, .notify-topic { display: grid; gap: 24px; }
+.notify-topics { gap: 16px; }
+.notify-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.notify-tabs-many { border-bottom: 1px solid var(--border); }
+.notify [role=tablist] { display: flex; flex-wrap: wrap; gap: 4px; }
+.notify .notify-tab {
+  display: inline-flex; gap: 6px; align-items: center; max-width: 240px; margin-bottom: -1px; padding: 8px 12px;
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted-foreground);
+}
+.notify .notify-tab > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notify .notify-tab[aria-selected=true] { color: var(--foreground); border-bottom-color: var(--foreground); }
+.notify .notify-tab:focus-visible { outline-offset: -2px; }
+.notify-tab-problem { color: var(--destructive); font-weight: 700; }
+.notify .notify-add-topic { color: var(--muted-foreground); }
+.notify-confirm { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+
 .notify-words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .notify .notify-words button { padding: 2px 8px; font: 12px ui-monospace, monospace; color: var(--muted-foreground); }
 

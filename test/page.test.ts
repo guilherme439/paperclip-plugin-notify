@@ -4,17 +4,18 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
-import { DEFAULTS, type Settings } from "../src/settings.ts";
+import { DEFAULT_ALERTS, DEFAULTS, NEW_TOPIC, type Saved, toSave } from "../src/settings.ts";
 
 const BUILT = new URL("../dist/ui/index.js", import.meta.url).href;
 const { SettingsPage }: typeof import("../src/ui/index.tsx") = await import(BUILT);
 
 const CONTEXT = { companyId: "company-1", companyPrefix: "ACM", projectId: null, entityId: null, entityType: null, userId: null };
-const SAVED: Partial<Settings> = { ...DEFAULTS, topic: "garden", accessToken: { type: "secret_ref", secretId: "secret-1" } };
+const GARDEN = { ...NEW_TOPIC, topic: "garden" };
+const SAVED: Saved = { ...toSave({ ...DEFAULTS, topics: [GARDEN] }), accessToken: { type: "secret_ref", secretId: "secret-1" } };
 const TYPO = "There is no {agent.nme}. Did you mean {agent.name}?";
 
 interface Answers {
-  saved?: Partial<Settings> | null;
+  saved?: Saved | null;
   onSave?: Response;
   onLoad?: Response;
 }
@@ -46,7 +47,7 @@ async function openPage({ saved = SAVED, onSave = Response.json({}), onLoad }: A
   return posted;
 }
 
-function saving(settings: Partial<Settings>): unknown[] {
+function saving(settings: Saved): unknown[] {
   return [["/api/plugins/paperclip-plugin-notify/config", { companyId: "company-1", configJson: settings }]];
 }
 
@@ -57,7 +58,7 @@ function type(field: HTMLElement, value: string): void {
 
 const alertsShown = () => [...document.querySelectorAll<HTMLElement>(".notify-alert")];
 const inAlert = (index: number) => within(alertsShown()[index]!);
-const topic = () => screen.getAllByLabelText<HTMLInputElement>("Topic")[0]!;
+const topic = () => screen.getByLabelText<HTMLInputElement>("Topic");
 const saveButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
 const hasFocus = (field: HTMLElement) => document.activeElement === field;
 const optionsOf = (field: HTMLElement) => [...(field as HTMLSelectElement).options].map(({ text }) => text);
@@ -66,8 +67,7 @@ afterEach(cleanup);
 
 test("somebody new fills in a topic, and gets the first alerts", async () => {
   const posted = await openPage({ saved: null });
-  const { accessToken, ...others } = DEFAULTS;
-  const expected = saving({ ...others, topic: "garden" });
+  const expected = saving(toSave({ ...DEFAULTS, topics: [GARDEN] }));
 
   type(topic(), "garden");
   fireEvent.click(saveButton());
@@ -103,7 +103,7 @@ test("a typo is pointed out once the field is left, and stays until it is right"
 });
 
 test("an alert with a typo is not saved, and opens to show it", async () => {
-  const posted = await openPage({ saved: { ...SAVED, alerts: [...DEFAULTS.alerts, { when: "run-failed", title: "{agent.nme}", importance: "high" }] } });
+  const posted = await openPage({ saved: { ...SAVED, topics: [{ topic: "garden", alerts: [...DEFAULT_ALERTS, { when: "run-failed", title: "{agent.nme}", importance: "high" }] }] } });
   type(topic(), "greenhouse");
   assert.deepEqual(alertsShown().map(alert => (alert as HTMLDetailsElement).open), [false, false, false, false]);
 
@@ -116,7 +116,7 @@ test("an alert with a typo is not saved, and opens to show it", async () => {
 test("an alert is for an agent or a project from the list", async () => {
   const posted = await openPage();
   const onlyFor = inAlert(0).getByLabelText("Only for");
-  const expected = saving({ ...SAVED, alerts: DEFAULTS.alerts.map((alert, index) => (index === 0 ? { ...alert, onlyFor: "website" } : alert)) });
+  const expected = saving({ ...SAVED, topics: [{ topic: "garden", alerts: DEFAULT_ALERTS.map((alert, index) => (index === 0 ? { ...alert, onlyFor: "website" } : alert)) }] });
   assert.deepEqual(optionsOf(onlyFor), ["Every agent and project", "Ada", "Bob", "Website"]);
 
   fireEvent.change(onlyFor, { target: { value: "website" } });
@@ -156,7 +156,7 @@ test("alerts are added open, and removed", async () => {
   for (const index of [3, 0, 0]) fireEvent.click(inAlert(index).getByRole("button", { name: "Remove", hidden: true }));
   fireEvent.click(saveButton());
   await screen.findByText("Saved.");
-  assert.deepEqual(posted, saving({ ...SAVED, alerts: [DEFAULTS.alerts[2]!] }));
+  assert.deepEqual(posted, saving({ ...SAVED, topics: [{ topic: "garden", alerts: [DEFAULT_ALERTS[2]!] }] }));
 });
 
 test("the other settings are saved as they were filled in", async () => {
@@ -187,4 +187,243 @@ test("when the settings cannot be read, the page says so in place of the form", 
   await openPage({ onLoad: new Response("Bad gateway", { status: 502 }) });
   assert.equal(screen.getByRole("alert").textContent, "The settings did not load. Paperclip answered 502.");
   assert.ok(!screen.queryByRole("button"));
+});
+
+// Topics
+
+const TEAM = { name: "Backend team", topic: "backend", alerts: [DEFAULT_ALERTS[1]!] };
+const SEVERAL: Saved = { ...SAVED, topics: [{ name: "Gui", topic: "garden", alerts: DEFAULT_ALERTS }, TEAM] };
+
+const tabs = () => screen.queryAllByRole("tab");
+const tabNames = () => tabs().map(({ textContent }) => textContent);
+const openTab = () => tabs().find(tab => tab.getAttribute("aria-selected") === "true");
+const tab = (name: string) => tabs().find(each => each.firstElementChild?.textContent === name)!;
+const addTopic = () => fireEvent.click(screen.getByRole("button", { name: "Add a topic" }));
+const alertLabels = () => alertsShown().map(alert => alert.querySelector("summary > span")?.textContent);
+
+test("with one topic there are no tabs, no name, and no topic in the alerts", async () => {
+  await openPage();
+  assert.equal(tabs().length, 0);
+  assert.ok(!screen.queryByRole("tablist"));
+  assert.ok(!screen.queryByLabelText("Name"));
+  assert.ok(!screen.queryByRole("button", { name: "Remove this topic" }));
+  assert.deepEqual(screen.getAllByLabelText("Topic").length, 1);
+
+  fireEvent.click(alertsShown()[0]!.querySelector("summary")!);
+  assert.ok(!inAlert(0).queryByLabelText("Topic"));
+  assert.ok(screen.getByRole("button", { name: "Add a topic" }));
+});
+
+test("each topic is a tab, with its own alerts, and the first is open", async () => {
+  await openPage({ saved: SEVERAL });
+  assert.deepEqual(tabNames(), ["Gui", "Backend team"]);
+  assert.equal(openTab(), tab("Gui"));
+  assert.equal(alertsShown().length, 3);
+  assert.equal(topic().value, "garden");
+  assert.equal(screen.getByLabelText<HTMLInputElement>("Name").value, "Gui");
+
+  fireEvent.click(tab("Backend team"));
+  assert.equal(openTab(), tab("Backend team"));
+  assert.equal(alertsShown().length, 1);
+  assert.equal(topic().value, "backend");
+  assert.equal(screen.getByRole("tabpanel").getAttribute("aria-labelledby"), tab("Backend team").id);
+});
+
+test("a topic with no name is called by its ntfy topic", async () => {
+  await openPage({ saved: { ...SAVED, topics: [{ topic: "garden" }, { name: "Backend team", topic: "backend" }] } });
+  assert.deepEqual(tabNames(), ["garden", "Backend team"]);
+  assert.equal(screen.getByLabelText<HTMLInputElement>("Name").placeholder, "garden");
+});
+
+test("the arrow keys go from one tab to the next", async () => {
+  await openPage({ saved: { ...SAVED, topics: [{ topic: "a" }, { topic: "b" }, { topic: "c" }] } });
+  fireEvent.keyDown(tab("a"), { key: "ArrowRight" });
+  assert.equal(openTab(), tab("b"));
+  assert.ok(hasFocus(tab("b")));
+  fireEvent.keyDown(tab("b"), { key: "End" });
+  assert.equal(openTab(), tab("c"));
+  fireEvent.keyDown(tab("c"), { key: "ArrowRight" });
+  assert.equal(openTab(), tab("a"));
+  fireEvent.keyDown(tab("a"), { key: "ArrowLeft" });
+  assert.equal(openTab(), tab("c"));
+});
+
+test("a new topic is a tab with the first alerts, and the person starts with its name", async () => {
+  await openPage();
+  addTopic();
+  assert.deepEqual(tabNames(), ["garden", "New topic"]);
+  assert.equal(openTab(), tab("New topic"));
+  assert.deepEqual(alertLabels(), ["An agent writes in a chat", "An agent waits for an answer", "An agent is blocked"]);
+  assert.ok(hasFocus(screen.getByLabelText("Name")));
+});
+
+test("what is typed in a new topic is saved, with the other topics and the shared settings, in one go", async () => {
+  const posted = await openPage();
+  addTopic();
+  type(screen.getByLabelText("Name"), "Backend team");
+  type(topic(), "backend");
+  assert.deepEqual(tabNames(), ["garden", "Backend team"]);
+
+  fireEvent.click(tab("garden"));
+  type(screen.getByLabelText("Seconds between alerts about the same agent"), "5");
+  fireEvent.click(saveButton());
+  await screen.findByText("Saved.");
+  assert.deepEqual(posted, saving({ ...SAVED, secondsBetweenAlerts: 5, topics: [{ topic: "garden", alerts: DEFAULT_ALERTS }, { name: "Backend team", topic: "backend", alerts: DEFAULT_ALERTS }] }));
+});
+
+test("the advanced settings are the same in every tab", async () => {
+  await openPage({ saved: SEVERAL });
+  const server = () => screen.getByLabelText<HTMLInputElement>("Server");
+  type(server(), "http://192.168.1.10:8080");
+  fireEvent.click(tab("Backend team"));
+  assert.equal(server().value, "http://192.168.1.10:8080");
+});
+
+test("alerts are added to the open topic", async () => {
+  const posted = await openPage({ saved: SEVERAL });
+  fireEvent.click(tab("Backend team"));
+  fireEvent.click(screen.getByRole("button", { name: "Add an alert" }));
+  assert.equal(alertsShown().length, 2);
+  fireEvent.click(saveButton());
+  await screen.findByText("Saved.");
+  const [[, { configJson }]] = posted as [[string, { configJson: Saved }]];
+  assert.deepEqual(configJson.topics?.map(({ alerts }) => alerts?.length), [3, 2]);
+});
+
+test("a topic is removed after asking, with its alerts, and one topic is always left", async () => {
+  const posted = await openPage({ saved: SEVERAL });
+  fireEvent.click(tab("Backend team"));
+  fireEvent.click(screen.getByRole("button", { name: "Remove this topic" }));
+  assert.ok(screen.getByText('Remove "Backend team" and its alert?'));
+  assert.ok(hasFocus(screen.getByRole("button", { name: "Keep" })));
+  assert.equal(tabs().length, 2);
+
+  fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+  assert.ok(!screen.queryByText(/^Remove "/));
+  assert.equal(tabs().length, 2);
+
+  fireEvent.click(tab("Gui"));
+  fireEvent.click(screen.getByRole("button", { name: "Remove this topic" }));
+  assert.ok(screen.getByText('Remove "Gui" and its 3 alerts?'));
+  fireEvent.click(within(screen.getByRole("group", { name: "Remove this topic?" })).getByRole("button", { name: "Remove" }));
+  assert.equal(tabs().length, 0);
+  assert.equal(topic().value, "backend");
+  assert.ok(!screen.queryByRole("button", { name: "Remove this topic" }));
+
+  fireEvent.click(saveButton());
+  await screen.findByText("Saved.");
+  assert.deepEqual(posted, saving({ ...SAVED, topics: [TEAM] }));
+});
+
+test("the same ntfy topic in two topics is not saved, and both tabs say so", async () => {
+  const posted = await openPage({ saved: SEVERAL });
+  fireEvent.click(tab("Backend team"));
+  type(topic(), "garden");
+  assert.ok(tab("Gui").querySelector(".notify-tab-problem"));
+
+  fireEvent.click(saveButton());
+  assert.equal(topic().parentElement!.querySelector(".notify-problem")?.textContent, '"Gui" has this topic too. Each one needs its own.');
+  assert.ok(hasFocus(topic()));
+  assert.deepEqual(posted, []);
+
+  type(topic(), "backend");
+  fireEvent.click(tab("Gui"));
+  assert.ok(!tab("Backend team").querySelector(".notify-tab-problem"));
+});
+
+test("a problem in a tab that is not open is shown on the tab, and saving takes the person there", async () => {
+  const posted = await openPage({ saved: { ...SAVED, topics: [{ name: "Gui", topic: "garden" }, { name: "Backend team", topic: "backend", alerts: [{ when: "run-failed", title: "{agent.nme}", importance: "high" }] }] } });
+  assert.equal(openTab(), tab("Gui"));
+  assert.ok(tab("Backend team").querySelector(".notify-tab-problem"));
+  assert.ok(!tab("Gui").querySelector(".notify-tab-problem"));
+  assert.equal(tab("Backend team").textContent, "Backend team!");
+
+  type(screen.getByLabelText("Name"), "Guilherme");
+  fireEvent.click(saveButton());
+  assert.equal(openTab(), tab("Backend team"));
+  assert.deepEqual(alertsShown().map(alert => (alert as HTMLDetailsElement).open), [true]);
+  assert.ok(hasFocus(inAlert(0).getByLabelText("Title")));
+  assert.ok(!tab("Backend team").querySelector(".notify-tab-problem"));
+  assert.deepEqual(posted, []);
+});
+
+test("saving stays where the problem is when it is in the open tab", async () => {
+  await openPage({ saved: { ...SAVED, topics: [{ name: "Gui", topic: "garden" }, { name: "Backend team", topic: "" }, { name: "Third", topic: "" }] } });
+  fireEvent.click(tab("Third"));
+  type(screen.getByLabelText("Name"), "Third one");
+  fireEvent.click(saveButton());
+  assert.equal(openTab(), tab("Third one"));
+  assert.ok(hasFocus(topic()));
+});
+
+test("a topic that has nothing in it is a problem for its tab, and for saving", async () => {
+  const posted = await openPage();
+  addTopic();
+  fireEvent.click(tab("garden"));
+  assert.ok(tab("New topic").querySelector(".notify-tab-problem"));
+
+  fireEvent.click(saveButton());
+  assert.equal(openTab(), tab("New topic"));
+  assert.ok(screen.getByText("Fill in a topic."));
+  assert.ok(hasFocus(topic()));
+  assert.deepEqual(posted, []);
+});
+
+test("a problem in the advanced settings opens them, whichever tab is open", async () => {
+  const posted = await openPage({ saved: SEVERAL });
+  fireEvent.click(tab("Backend team"));
+  type(screen.getByLabelText("Server"), "ntfy.sh");
+  fireEvent.click(saveButton());
+  assert.ok(hasFocus(screen.getByLabelText("Server")));
+  assert.deepEqual(posted, []);
+});
+
+// Settings saved before there were topics
+
+const BEFORE: Saved = {
+  topic: "garden",
+  alerts: [...DEFAULT_ALERTS, { when: "run-failed", title: "{agent.name}", importance: "high", topic: "greenhouse" }, { when: "budget-out", importance: "urgent", topic: "greenhouse" }],
+  server: "https://ntfy.sh",
+  secondsBetweenAlerts: 60,
+  alertWhenAPersonMovesTasks: false,
+};
+
+test("settings saved before there were topics open as they were: one topic, with its alerts", async () => {
+  const posted = await openPage({ saved: { topic: "garden", alerts: DEFAULT_ALERTS } });
+  assert.equal(tabs().length, 0);
+  assert.equal(topic().value, "garden");
+  assert.equal(alertsShown().length, 3);
+  assert.ok(saveButton().disabled);
+
+  type(topic(), "gardens");
+  fireEvent.click(saveButton());
+  await screen.findByText("Saved.");
+  assert.deepEqual(posted, saving({ topics: [{ topic: "gardens", alerts: DEFAULT_ALERTS }], server: "https://ntfy.sh", secondsBetweenAlerts: 60, alertWhenAPersonMovesTasks: false }));
+});
+
+test("an alert that had a topic of its own is in a tab of that topic, and the first tab is the main topic", async () => {
+  const posted = await openPage({ saved: BEFORE });
+  assert.deepEqual(tabNames(), ["garden", "greenhouse"]);
+  assert.equal(openTab(), tab("garden"));
+  assert.equal(alertsShown().length, 3);
+  assert.ok(saveButton().disabled);
+
+  fireEvent.click(tab("greenhouse"));
+  assert.equal(topic().value, "greenhouse");
+  assert.equal(screen.getByLabelText<HTMLInputElement>("Name").value, "greenhouse");
+  assert.equal(alertsShown().length, 2);
+  assert.ok(!inAlert(0).queryByLabelText("Topic"));
+
+  type(screen.getByLabelText("Name"), "The greenhouse");
+  fireEvent.click(saveButton());
+  await screen.findByText("Saved.");
+  assert.deepEqual(posted, saving({
+    topics: [
+      { topic: "garden", alerts: DEFAULT_ALERTS },
+      { name: "The greenhouse", topic: "greenhouse", alerts: [BEFORE.alerts![3]!, BEFORE.alerts![4]!].map(({ topic: _, ...alert }) => alert) },
+    ],
+    server: "https://ntfy.sh",
+    secondsBetweenAlerts: 60,
+    alertWhenAPersonMovesTasks: false,
+  }));
 });

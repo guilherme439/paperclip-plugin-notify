@@ -11,7 +11,6 @@ interface Props {
   problems: AlertProblems;
   insist: boolean;
   isOpen: boolean;
-  mainTopic: string;
   choices: Choices;
   onToggle(isOpen: boolean): void;
   onChange(changes: Partial<Alert>): void;
@@ -20,8 +19,8 @@ interface Props {
 
 const GROUPS = [...new Set(Object.values(WHEN).map(({ group }) => group))];
 
-export function AlertEditor({ alert, problems, insist, isOpen, mainTopic, choices, onToggle, onChange, onRemove }: Props) {
-  const { when, onlyFor = "", title = "", message = "", link = "", importance, topic = "" } = alert;
+export function AlertEditor({ alert, problems, insist, isOpen, choices, onToggle, onChange, onRemove }: Props) {
+  const { when, onlyFor = "", title = "", message = "", link = "", importance } = alert;
   const { label, words } = WHEN[when];
   const lastText = useRef<{ field: TextWithWords; control: TextControl } | null>(null);
   const messageBox = useRef<HTMLDivElement>(null);
@@ -76,7 +75,6 @@ export function AlertEditor({ alert, problems, insist, isOpen, mainTopic, choice
         </div>
 
         <TextField label="Link to open on a tap" value={link} {...textField("link")} />
-        <TextField label="Topic" value={topic} placeholder={mainTopic} problem={problems.topic} insist={insist} onChange={value => onChange({ topic: value })} />
       </div>
       <button type="button" className="notify-remove" onClick={onRemove}>Remove</button>
     </details>

@@ -13,6 +13,8 @@ needs no account, and can run on your own server.
 - **One field to start.** Choose a topic, subscribe to it on your phone, done.
 - **Alerts for anything.** Failed runs, finished tasks, budgets, goals: for
   everything, or for one agent or project.
+- **A topic for each person or group.** Everyone subscribes to their own, and gets
+  only the alerts you set for it.
 - **Your own words.** `{agent.name} failed at {task.id}` becomes "Ada failed at
   ABC-12", and a tap can open the task.
 - **Private by default.** Alerts say nothing about your work unless you put the

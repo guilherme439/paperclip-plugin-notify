@@ -1,9 +1,22 @@
 import type { PaperclipPluginManifestV1 } from "@paperclipai/plugin-sdk";
 import { IMPORTANCE, idsOf, WHEN, WORDS } from "./alerts.ts";
-import { DEFAULTS } from "./settings.ts";
+import { DEFAULT_ALERTS, DEFAULTS } from "./settings.ts";
 
 const WITH_WORDS = `^([^{]|\\{(${WORDS.join("|").replaceAll(".", "\\.")})\\})*$`;
 const TOPIC = "^[-_A-Za-z0-9]{1,64}$";
+
+const ALERT = {
+  type: "object",
+  required: ["when", "importance"],
+  properties: {
+    when: { type: "string", enum: idsOf(WHEN) },
+    onlyFor: { type: "string" },
+    title: { type: "string", pattern: WITH_WORDS },
+    message: { type: "string", pattern: WITH_WORDS },
+    link: { type: "string", pattern: WITH_WORDS },
+    importance: { type: "string", enum: idsOf(IMPORTANCE) },
+  },
+};
 
 const manifest: PaperclipPluginManifestV1 = {
   id: "paperclip-plugin-notify",
@@ -34,23 +47,19 @@ const manifest: PaperclipPluginManifestV1 = {
   // The page says what is wrong before it comes to this: src/problems.ts.
   instanceConfigSchema: {
     type: "object",
-    required: ["topic"],
+    // Either the topics, or the main topic and the alerts as they were saved before there were topics.
+    oneOf: [{ required: ["topics"] }, { required: ["topic"] }],
     properties: {
-      topic: { type: "string", pattern: TOPIC },
-      alerts: {
+      topics: {
         type: "array",
-        default: DEFAULTS.alerts,
+        minItems: 1,
         items: {
           type: "object",
-          required: ["when", "importance"],
+          required: ["topic"],
           properties: {
-            when: { type: "string", enum: idsOf(WHEN) },
-            onlyFor: { type: "string" },
-            title: { type: "string", pattern: WITH_WORDS },
-            message: { type: "string", pattern: WITH_WORDS },
-            link: { type: "string", pattern: WITH_WORDS },
-            importance: { type: "string", enum: idsOf(IMPORTANCE) },
+            name: { type: "string" },
             topic: { type: "string", pattern: TOPIC },
+            alerts: { type: "array", default: DEFAULT_ALERTS, items: ALERT },
           },
         },
       },
@@ -58,6 +67,13 @@ const manifest: PaperclipPluginManifestV1 = {
       accessToken: { type: "string", format: "secret-ref" },
       secondsBetweenAlerts: { type: "number", default: DEFAULTS.secondsBetweenAlerts, minimum: 0 },
       alertWhenAPersonMovesTasks: { type: "boolean", default: DEFAULTS.alertWhenAPersonMovesTasks },
+
+      // The settings as they were saved before there were topics. They are still taken, and read as topics.
+      topic: { type: "string", pattern: TOPIC },
+      alerts: {
+        type: "array",
+        items: { ...ALERT, properties: { ...ALERT.properties, topic: { type: "string", pattern: TOPIC } } },
+      },
     },
   },
 };

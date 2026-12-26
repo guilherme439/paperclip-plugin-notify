@@ -2,46 +2,72 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Alert, idsOf, WHEN, type When } from "../src/alerts.ts";
-import { areThereProblems, problemsOf } from "../src/problems.ts";
-import { DEFAULTS, type Settings } from "../src/settings.ts";
+import { areThereProblems, isThereAProblemIn, problemsOf } from "../src/problems.ts";
+import { DEFAULT_ALERTS, DEFAULTS, NEW_TOPIC, type Settings, type Topic } from "../src/settings.ts";
 
 const IDS = new Set(["ada", "website", "secret-1"]);
 const NO_WORD = "Pick one of the words below.";
+const NO_TOPIC = "Fill in a topic.";
+const BAD_TOPIC = "Use only letters, numbers, - and _, up to 64.";
+
+function topicWith(changes: Partial<Topic>): Topic {
+  return { ...NEW_TOPIC, topic: "garden", ...changes };
+}
 
 function problemsWith(changes: Partial<Settings>) {
-  return problemsOf({ ...DEFAULTS, topic: "garden", ...changes }, IDS);
+  return problemsOf({ ...DEFAULTS, topics: [topicWith({})], ...changes }, IDS);
 }
 
 function problemsWithAlert(changes: Partial<Alert>) {
   const alert: Alert = { when: "task-commented", importance: "normal", ...changes };
-  return problemsWith({ alerts: [alert] }).alerts[0];
+  return problemsWith({ topics: [topicWith({ alerts: [alert] })] }).topics[0]!.alerts[0];
 }
 
 test("the first settings only lack a topic", () => {
   const problems = problemsOf(DEFAULTS, IDS);
-  assert.deepEqual(problems, { topic: "Fill in a topic.", alerts: [{}, {}, {}] });
+  assert.deepEqual(problems, { topics: [{ topic: NO_TOPIC, alerts: [{}, {}, {}] }] });
   assert.ok(areThereProblems(problems));
   assert.ok(!areThereProblems(problemsWith({})));
 });
 
 test("a problem in one alert is a problem", () => {
-  assert.ok(areThereProblems(problemsWith({ alerts: [...DEFAULTS.alerts, { when: "run-failed", message: "{oops}", importance: "low" }] })));
+  assert.ok(areThereProblems(problemsWith({ topics: [topicWith({ alerts: [...DEFAULT_ALERTS, { when: "run-failed", message: "{oops}", importance: "low" }] })] })));
+});
+
+test("a problem in another topic is a problem, and is told apart", () => {
+  const alerts: Alert[] = [{ when: "run-failed", message: "{oops}", importance: "low" }];
+  const problems = problemsWith({ topics: [topicWith({}), topicWith({ name: "Team", topic: "team", alerts }), topicWith({ topic: "" })] });
+  assert.ok(areThereProblems(problems));
+  assert.deepEqual(problems.topics.map(isThereAProblemIn), [false, true, true]);
+  assert.deepEqual(problems.topics[1]?.alerts, [{ message: `There is no {oops}. ${NO_WORD}` }]);
+  assert.deepEqual(problems.topics[2]?.topic, NO_TOPIC);
 });
 
 for (const topic of ["garden-42_x", "x".repeat(64)]) {
   test(`"${topic}" is a topic`, () => {
-    assert.equal(problemsWith({ topic }).topic, undefined);
-    assert.deepEqual(problemsWithAlert({ topic }), {});
+    assert.equal(problemsWith({ topics: [topicWith({ topic })] }).topics[0]?.topic, undefined);
   });
 }
 
 for (const topic of ["my garden", "garden/42", "gärten", "x".repeat(65)]) {
   test(`"${topic}" is not a topic`, () => {
-    const expected = "Use only letters, numbers, - and _, up to 64.";
-    assert.equal(problemsWith({ topic }).topic, expected);
-    assert.deepEqual(problemsWithAlert({ topic }), { topic: expected });
+    assert.equal(problemsWith({ topics: [topicWith({ topic })] }).topics[0]?.topic, BAD_TOPIC);
   });
 }
+
+test("two topics cannot have the same ntfy topic, and both are told", () => {
+  const { topics } = problemsWith({ topics: [topicWith({ name: "Gui" }), topicWith({ name: "Team", topic: "team" }), topicWith({ name: "" })] });
+  assert.deepEqual(topics.map(({ topic }) => topic), [
+    "Another topic has this topic too. Each one needs its own.",
+    undefined,
+    '"Gui" has this topic too. Each one needs its own.',
+  ]);
+});
+
+test("a topic is the same as another only when it is written the same", () => {
+  const { topics } = problemsWith({ topics: [topicWith({ topic: "Garden" }), topicWith({ topic: "garden" }), topicWith({ topic: "" }), topicWith({ topic: "" })] });
+  assert.deepEqual(topics.map(({ topic }) => topic), [undefined, undefined, NO_TOPIC, NO_TOPIC]);
+});
 
 test("a server is an address with nothing after its name", () => {
   for (const server of ["https://ntfy.sh", "https://ntfy.sh/", "http://192.168.1.10:8080"]) {
