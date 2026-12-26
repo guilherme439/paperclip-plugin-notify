@@ -76,3 +76,5 @@ releases: see [Releasing](docs/releasing.md).
 ## License
 
 [MIT](LICENSE)
+
+<p align="center"><sub>Paperclip Notify is an independent project, not affiliated with or endorsed by Paperclip.</sub></p>
