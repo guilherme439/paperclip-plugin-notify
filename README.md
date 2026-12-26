@@ -18,7 +18,7 @@ needs no account, and can run on your own server.
 - **Private by default.** Alerts say nothing about your work unless you put the
   word for it in them.
 
-[**Every alert, word and setting**](docs/alerts.md) · [**What is planned**](docs/planned.md)
+[**Every alert, word and setting**](docs/alerts.md)
 
 ## Install
 
