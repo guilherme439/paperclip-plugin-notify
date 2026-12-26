@@ -70,8 +70,7 @@ npm test
 ```
 
 The tests run the whole plugin against stand-ins for Paperclip and ntfy, and
-send nothing anywhere. Work goes to the `develop` branch, and `main` has the
-releases: see [Releasing](docs/releasing.md).
+send nothing anywhere.
 
 ## License
 
