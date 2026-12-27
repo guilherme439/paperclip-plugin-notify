@@ -1,4 +1,4 @@
-import { type SyntheticEvent, useRef } from "react";
+import { type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { type Alert, type Importance, IMPORTANCE, idsOf, WHEN, type When, type Word } from "../alerts.ts";
 import type { AlertProblems } from "../problems.ts";
 import { SelectField, type TextControl, TextField } from "./fields.tsx";
@@ -19,11 +19,27 @@ interface Props {
 
 const GROUPS = [...new Set(Object.values(WHEN).map(({ group }) => group))];
 
-export function AlertEditor({ alert, problems, insist, isOpen, choices, onToggle, onChange, onRemove }: Props) {
+export function AlertEditor({ alert, problems, insist: insistAll, isOpen, choices, onToggle, onChange, onRemove }: Props) {
   const { when, onlyFor = "", title = "", message = "", link = "", importance } = alert;
   const { label, words } = WHEN[when];
   const lastText = useRef<{ field: TextWithWords; control: TextControl } | null>(null);
   const messageBox = useRef<HTMLDivElement>(null);
+  const details = useRef<HTMLDetailsElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const [refusals, setRefusals] = useState(0);
+  const insist = insistAll || refusals > 0;
+
+  useEffect(() => {
+    if (refusals > 0) details.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [refusals]);
+
+  /** Closes the alert, unless something is wrong in it: then it stays open, shows what, and takes the person there. */
+  function finish(): void {
+    if (Object.keys(problems).length > 0) return setRefusals(refusals + 1);
+    setRefusals(0);
+    header.current?.focus();
+    onToggle(false);
+  }
 
   const textField = (field: TextWithWords) => ({
     insist,
@@ -41,8 +57,8 @@ export function AlertEditor({ alert, problems, insist, isOpen, choices, onToggle
   }
 
   return (
-    <details className="notify-alert" open={isOpen} onToggle={event => onToggle(event.currentTarget.open)}>
-      <summary>
+    <details ref={details} className="notify-alert" open={isOpen} onToggle={event => onToggle(event.currentTarget.open)}>
+      <summary ref={header}>
         <span>{label}</span>
         <Summary alert={alert} problems={problems} />
       </summary>
@@ -78,7 +94,10 @@ export function AlertEditor({ alert, problems, insist, isOpen, choices, onToggle
           <TextField label="Link to open on a tap" value={link} {...textField("link")} />
         </div>
       </div>
-      <button type="button" className="notify-remove" onClick={onRemove}>Remove</button>
+      <div className="notify-actions">
+        <button type="button" onClick={finish}>Done</button>
+        <button type="button" className="notify-remove" onClick={onRemove}>Remove</button>
+      </div>
     </details>
   );
 }

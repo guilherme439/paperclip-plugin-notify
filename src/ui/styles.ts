@@ -40,7 +40,8 @@ export const STYLES = `
 .notify button:hover:enabled { background: var(--muted); }
 .notify button:disabled { opacity: .5; cursor: default; }
 .notify .notify-save, .notify .notify-save:hover:enabled { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
-.notify .notify-remove { color: var(--destructive); }
+.notify-actions { display: flex; gap: 8px; }
+.notify .notify-remove { margin-left: auto; color: var(--destructive); }
 .notify header { display: flex; justify-content: space-between; align-items: baseline; }
 .notify footer { display: flex; gap: 12px; align-items: center; }
 

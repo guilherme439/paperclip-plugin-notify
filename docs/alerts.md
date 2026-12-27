@@ -51,6 +51,9 @@ topic does not change. It is saved as topics the next time you save.
 
 An alert goes to the topic it is in.
 
+**Done** closes an open alert. It does not save: that is the **Save** button's job. An alert
+with something wrong in it stays open, and says what.
+
 ## Triggers
 
 `{agent.name}` and `{agent.id}` are about the agent in the last column, and so is

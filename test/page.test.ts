@@ -113,6 +113,65 @@ test("an alert with a typo is not saved, and opens to show it", async () => {
   assert.deepEqual(posted, []);
 });
 
+const headerOf = (index: number) => alertsShown()[index]!.querySelector("summary")!;
+const isOpen = (index: number) => (alertsShown()[index] as HTMLDetailsElement).open;
+const done = (index: number) => fireEvent.click(inAlert(index).getByRole("button", { name: "Done" }));
+
+test("Done closes the alert, takes the person to its header, and does not save", async () => {
+  const posted = await openPage();
+  fireEvent.click(screen.getByRole("button", { name: "Add an alert" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add an alert" }));
+  const added = { when: "task-finished", title: "{agent.name}", message: "finished {task.title}", importance: "normal" } as const;
+  const expected = saving({ ...SAVED, topics: [{ topic: "garden", alerts: [...DEFAULT_ALERTS, { ...added, title: "Ada" }, added] }] });
+  assert.deepEqual(alertsShown().map((_, index) => isOpen(index)), [false, false, false, true, true]);
+
+  type(inAlert(3).getByLabelText("Title"), "Ada");
+  done(3);
+  assert.deepEqual(alertsShown().map((_, index) => isOpen(index)), [false, false, false, false, true]);
+  assert.ok(hasFocus(headerOf(3)));
+  assert.deepEqual(posted, []);
+  assert.ok(!saveButton().disabled);
+
+  fireEvent.click(saveButton());
+  await screen.findByText("Saved.");
+  assert.deepEqual(posted, expected);
+});
+
+test("Done leaves an alert with a problem open, shows it, and takes the person to it", async () => {
+  const posted = await openPage();
+  fireEvent.click(screen.getByRole("button", { name: "Add an alert" }));
+  const message = inAlert(3).getByLabelText("Message");
+  const problem = () => message.parentElement!.querySelector(".notify-problem")?.textContent;
+
+  type(message, "{agent.nme}");
+  assert.equal(problem(), undefined);
+  done(3);
+  assert.ok(isOpen(3));
+  assert.equal(problem(), TYPO);
+  assert.ok(hasFocus(message));
+
+  type(message, "{agent.name}");
+  assert.equal(problem(), undefined);
+  done(3);
+  assert.ok(!isOpen(3));
+  assert.ok(hasFocus(headerOf(3)));
+  assert.deepEqual(posted, []);
+});
+
+test("Done shows the problems of its own alert only", async () => {
+  await openPage();
+  fireEvent.click(screen.getByRole("button", { name: "Add an alert" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add an alert" }));
+  const problemIn = (index: number) => inAlert(index).getByLabelText("Title").parentElement!.querySelector(".notify-problem")?.textContent;
+  for (const index of [3, 4]) type(inAlert(index).getByLabelText("Title"), "{agent.nme}");
+
+  done(4);
+  assert.equal(problemIn(4), "There is no {agent.nme}. Did you mean {agent.name}?");
+  assert.equal(problemIn(3), undefined);
+  assert.ok(isOpen(3) && isOpen(4));
+  assert.ok(hasFocus(inAlert(4).getByLabelText("Title")));
+});
+
 test("an alert is for an agent or a project from the list", async () => {
   const posted = await openPage();
   const onlyFor = inAlert(0).getByLabelText("Only for");
