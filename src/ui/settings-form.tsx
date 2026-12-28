@@ -141,6 +141,7 @@ export function SettingsForm({ companyId, secretsPage, saved, choices }: Props) 
         </div>
       </div>
 
+      {hasSiblings && <hr className="notify-rule" />}
       <Advanced settings={settings} problems={problems} insist={insist} secrets={choices.secrets} secretsPage={secretsPage} onChange={change} />
 
       <footer>

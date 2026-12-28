@@ -229,6 +229,21 @@ test("each topic is a tab, with its own alerts, and the first is open", async ()
   assert.equal(screen.getByRole("tabpanel").getAttribute("aria-labelledby"), tab("Backend team").id);
 });
 
+const FOLLOWING = 4; // DOCUMENT_POSITION_FOLLOWING
+
+test("with several topics a line separates the topic's settings from the shared ones", async () => {
+  await openPage();
+  assert.ok(!screen.queryByRole("separator"), "one topic has nothing of its own to separate");
+
+  cleanup();
+  await openPage({ saved: SEVERAL });
+  const line = screen.getByRole("separator");
+  const remove = screen.getByRole("button", { name: "Remove this topic" });
+  const advanced = screen.getByText("Advanced");
+  assert.ok(remove.compareDocumentPosition(line) & FOLLOWING, "after Remove this topic");
+  assert.ok(line.compareDocumentPosition(advanced) & FOLLOWING, "before Advanced");
+});
+
 test("a topic with no name is called by its ntfy topic", async () => {
   await openPage({ saved: { ...SAVED, topics: [{ topic: "garden" }, { name: "Backend team", topic: "backend" }] } });
   assert.deepEqual(tabNames(), ["garden", "Backend team"]);

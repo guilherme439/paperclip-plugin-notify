@@ -54,7 +54,10 @@ export function TopicTabs({ tabs, currentKey, id, onSelect, onAdd }: Props) {
           })}
         </div>
       )}
-      <button type="button" className="notify-add-topic" onClick={onAdd}>Add a topic</button>
+      <button type="button" className="notify-add-topic" onClick={onAdd}>
+        <span aria-hidden="true">+</span>
+        <span className="notify-add-label">Add a topic</span>
+      </button>
     </div>
   );
 }

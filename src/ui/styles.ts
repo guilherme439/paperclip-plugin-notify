@@ -58,7 +58,11 @@ export const STYLES = `
 .notify .notify-tab[aria-selected=true] { color: var(--foreground); border-bottom-color: var(--foreground); }
 .notify .notify-tab:focus-visible { outline-offset: -2px; }
 .notify-tab-problem { color: var(--destructive); font-weight: 700; }
-.notify .notify-add-topic { color: var(--muted-foreground); }
+.notify .notify-add-topic { display: inline-flex; gap: 6px; align-items: center; padding: 8px 12px; border-color: transparent; color: var(--muted-foreground); }
+.notify .notify-add-topic:hover:enabled { color: var(--foreground); }
+/* With no tabs it is the first thing on the page: its plus lines up with the fields. */
+.notify .notify-tabs:not(.notify-tabs-many) .notify-add-topic { margin-left: -8px; padding: 8px; }
+.notify-rule { height: 0; margin: 0; border: 0; border-top: 1px solid var(--border); }
 .notify-confirm { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 
 .notify-words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
