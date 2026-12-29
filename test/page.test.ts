@@ -201,12 +201,13 @@ const tab = (name: string) => tabs().find(each => each.firstElementChild?.textCo
 const addTopic = () => fireEvent.click(screen.getByRole("button", { name: "Add a topic" }));
 const alertLabels = () => alertsShown().map(alert => alert.querySelector("summary > span")?.textContent);
 
-test("with one topic there are no tabs, no name, and no topic in the alerts", async () => {
+test("one topic is a tab like the others, with a name, and without a topic in the alerts", async () => {
   await openPage();
-  assert.equal(tabs().length, 0);
-  assert.ok(!screen.queryByRole("tablist"));
-  assert.ok(!screen.queryByLabelText("Name"));
-  assert.ok(!screen.queryByRole("button", { name: "Remove this topic" }));
+  assert.equal(tabs().length, 1);
+  assert.equal(openTab(), tabs()[0]);
+  assert.equal(screen.getByRole("tabpanel").getAttribute("aria-labelledby"), tabs()[0]!.id);
+  assert.ok(screen.getByLabelText("Name"));
+  assert.ok(!screen.queryByRole("button", { name: "Remove this topic" }), "there is always one topic");
   assert.deepEqual(screen.getAllByLabelText("Topic").length, 1);
 
   fireEvent.click(alertsShown()[0]!.querySelector("summary")!);
@@ -231,17 +232,19 @@ test("each topic is a tab, with its own alerts, and the first is open", async ()
 
 const FOLLOWING = 4; // DOCUMENT_POSITION_FOLLOWING
 
-test("with several topics a line separates the topic's settings from the shared ones", async () => {
+test("a line separates the topic's settings from the shared ones", async () => {
   await openPage();
-  assert.ok(!screen.queryByRole("separator"), "one topic has nothing of its own to separate");
+  const advanced = screen.getByText("Advanced");
+  const alone = screen.getByRole("separator");
+  assert.ok(screen.getByRole("button", { name: "Add an alert" }).compareDocumentPosition(alone) & FOLLOWING, "after the alerts");
+  assert.ok(alone.compareDocumentPosition(advanced) & FOLLOWING, "before Advanced");
 
   cleanup();
   await openPage({ saved: SEVERAL });
   const line = screen.getByRole("separator");
   const remove = screen.getByRole("button", { name: "Remove this topic" });
-  const advanced = screen.getByText("Advanced");
   assert.ok(remove.compareDocumentPosition(line) & FOLLOWING, "after Remove this topic");
-  assert.ok(line.compareDocumentPosition(advanced) & FOLLOWING, "before Advanced");
+  assert.ok(line.compareDocumentPosition(screen.getByText("Advanced")) & FOLLOWING, "before Advanced");
 });
 
 test("a topic with no name is called by its ntfy topic", async () => {
@@ -321,7 +324,7 @@ test("a topic is removed after asking, with its alerts, and one topic is always 
   fireEvent.click(screen.getByRole("button", { name: "Remove this topic" }));
   assert.ok(screen.getByText('Remove "Gui" and its 3 alerts?'));
   fireEvent.click(within(screen.getByRole("group", { name: "Remove this topic?" })).getByRole("button", { name: "Remove" }));
-  assert.equal(tabs().length, 0);
+  assert.equal(tabs().length, 1);
   assert.equal(topic().value, "backend");
   assert.ok(!screen.queryByRole("button", { name: "Remove this topic" }));
 
@@ -405,7 +408,7 @@ const BEFORE: Saved = {
 
 test("settings saved before there were topics open as they were: one topic, with its alerts", async () => {
   const posted = await openPage({ saved: { topic: "garden", alerts: DEFAULT_ALERTS } });
-  assert.equal(tabs().length, 0);
+  assert.deepEqual(tabNames(), ["garden"]);
   assert.equal(topic().value, "garden");
   assert.equal(alertsShown().length, 3);
   assert.ok(saveButton().disabled);

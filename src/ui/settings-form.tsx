@@ -123,7 +123,7 @@ export function SettingsForm({ companyId, secretsPage, saved, choices }: Props) 
     <form ref={form} onSubmit={submit} noValidate>
       <div className="notify-topics">
         <TopicTabs tabs={tabs} currentKey={current.key} id={id} onSelect={select} onAdd={addTopic} />
-        <div {...(hasSiblings && { id: `${id}-panel`, role: "tabpanel", "aria-labelledby": `${id}-${current.key}` })}>
+        <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${current.key}`}>
           <TopicPanel
             key={current.key}
             topic={current}
@@ -141,7 +141,7 @@ export function SettingsForm({ companyId, secretsPage, saved, choices }: Props) 
         </div>
       </div>
 
-      {hasSiblings && <hr className="notify-rule" />}
+      <hr className="notify-rule" />
       <Advanced settings={settings} problems={problems} insist={insist} secrets={choices.secrets} secretsPage={secretsPage} onChange={change} />
 
       <footer>

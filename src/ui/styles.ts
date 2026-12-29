@@ -46,9 +46,8 @@ export const STYLES = `
 
 .notify-topics, .notify-topic { display: grid; gap: 24px; }
 .notify-topics { gap: 16px; }
-.notify-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.notify-tabs-many { border-bottom: 1px solid var(--border); }
-.notify [role=tablist] { display: flex; flex-wrap: wrap; gap: 4px; }
+.notify-tabs { display: flex; border-bottom: 1px solid var(--border); }
+.notify [role=tablist] { display: flex; flex: 1; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .notify .notify-tab {
   display: inline-flex; gap: 6px; align-items: center; max-width: 240px; margin-bottom: -1px; padding: 8px 12px;
   border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted-foreground);
@@ -58,10 +57,13 @@ export const STYLES = `
 .notify .notify-tab[aria-selected=true] { color: var(--foreground); border-bottom-color: var(--foreground); }
 .notify .notify-tab:focus-visible { outline-offset: -2px; }
 .notify-tab-problem { color: var(--destructive); font-weight: 700; }
-.notify .notify-add-topic { display: inline-flex; gap: 6px; align-items: center; padding: 8px 12px; border-color: transparent; color: var(--muted-foreground); }
-.notify .notify-add-topic:hover:enabled { color: var(--foreground); }
-/* With no tabs it is the first thing on the page: its plus lines up with the fields. */
-.notify .notify-tabs:not(.notify-tabs-many) .notify-add-topic { margin-left: -8px; padding: 8px; }
+/* A tab that is always there, at the end, set apart from the topics by a bar. */
+.notify .notify-add-topic {
+  display: inline-flex; flex: none; gap: 6px; align-items: center; padding: 8px 16px;
+  border: 0; border-left: 1px solid var(--border); border-radius: 0;
+}
+.notify .notify-add-topic:hover:enabled { background: var(--muted); }
+.notify .notify-add-topic:focus-visible { outline-offset: -2px; }
 .notify-rule { height: 0; margin: 0; border: 0; border-top: 1px solid var(--border); }
 .notify-confirm { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 

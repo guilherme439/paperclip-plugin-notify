@@ -25,7 +25,7 @@ interface Props {
   problems: TopicProblems;
   insist: boolean;
   choices: Choices;
-  /** Whether there are other topics, so that this one has a name and can be removed. */
+  /** Whether there are other topics, so that this one can be removed. */
   hasSiblings: boolean;
   isNew: boolean;
   onChange(changes: Partial<Pick<TopicRows, "name" | "topic">>): void;
@@ -42,10 +42,8 @@ export function TopicPanel({ topic, problems, insist, choices, hasSiblings, isNe
   const { name, topic: ntfyTopic, rows } = topic;
   return (
     <div className="notify-topic">
-      <div className={hasSiblings ? "notify-fields" : undefined}>
-        {hasSiblings && (
-          <TextField label="Name" value={name} placeholder={ntfyTopic} autoFocus={isNew} help="Only for this page." onChange={name => onChange({ name })} />
-        )}
+      <div className="notify-fields">
+        <TextField label="Name" value={name} placeholder={ntfyTopic} autoFocus={isNew} help="Only for this page." onChange={name => onChange({ name })} />
         <TextField label="Topic" value={ntfyTopic} problem={problems.topic} insist={insist} help={TOPIC_HELP} onChange={topic => onChange({ topic })} />
       </div>
 
