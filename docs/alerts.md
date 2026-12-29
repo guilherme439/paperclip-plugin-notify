@@ -16,10 +16,10 @@ notifications, make a topic for each, and tell each of them to subscribe to thei
 | **Topic** | What a phone subscribes to in the ntfy app. Whoever knows it can read its alerts, so make it long and random. Letters, numbers, `-` and `_`, up to 64. Two topics cannot have the same one |
 | **Alerts** | The [alerts](#an-alert) that go to it |
 
-With one topic, the page is just its topic and its alerts. **Add a topic** gives
-the page a tab for each, and a new topic starts with the same three alerts as a
-new install. **Remove this topic** asks first, since its alerts go with it, and
-there is always one topic left.
+Each topic is a tab on the page, even when there is only one. **Add a topic**, at
+the end of the tabs, adds another, and a new topic starts with the same three
+alerts as a new install. **Remove this topic** asks first, since its alerts go
+with it, and there is always one topic left.
 
 When something that happens is for alerts in several topics, each topic gets its
 own notification. The topics do not hold each other back: the
