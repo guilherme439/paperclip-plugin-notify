@@ -242,6 +242,40 @@ test("when Paperclip refuses, the page says why and keeps what was typed", async
   assert.ok(!saveButton().disabled);
 });
 
+test("beside Save the page says when it differs from what is saved, in place of Saved.", async () => {
+  await openPage();
+  const message = () => screen.queryAllByRole("status").map(({ textContent }) => textContent);
+  assert.deepEqual(message(), []);
+
+  type(topic(), "greenhouse");
+  assert.deepEqual(message(), ["Unsaved changes"]);
+
+  type(topic(), "garden");
+  assert.deepEqual(message(), []);
+
+  type(topic(), "greenhouse");
+  fireEvent.click(saveButton());
+  await screen.findByText("Saved.");
+  assert.deepEqual(message(), ["Saved."]);
+
+  type(topic(), "shed");
+  assert.deepEqual(message(), ["Unsaved changes"]);
+
+  type(topic(), "greenhouse");
+  assert.deepEqual(message(), ["Saved."]);
+});
+
+test("a page that was never saved says it is unsaved, and a refused Save keeps saying so", async () => {
+  await openPage({ saved: null, onSave: Response.json({ error: "Only an admin can do this" }, { status: 403 }) });
+  assert.ok(screen.getByText("Unsaved changes"));
+
+  type(topic(), "greenhouse");
+  fireEvent.click(saveButton());
+  await screen.findByRole("alert");
+  assert.ok(screen.getByText("Unsaved changes"));
+  assert.ok(!screen.queryByText("Saved."));
+});
+
 test("when the settings cannot be read, the page says so in place of the form", async () => {
   await openPage({ onLoad: new Response("Bad gateway", { status: 502 }) });
   assert.equal(screen.getByRole("alert").textContent, "The settings did not load. Paperclip answered 502.");

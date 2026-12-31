@@ -27,7 +27,8 @@ own notification. The topics do not hold each other back: the
 
 When something is wrong in a tab that is not open, the tab says so, and saving
 takes you to it. The [other settings](#the-other-settings) are the same for all
-topics, and have one **Save**.
+topics, and have one **Save**. While the page differs from what is saved, it says
+**Unsaved changes** beside Save, and **Saved.** takes its place once you save.
 
 ### Settings saved before topics
 

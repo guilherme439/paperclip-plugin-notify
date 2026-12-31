@@ -45,6 +45,8 @@ export function SettingsForm({ companyId, secretsPage, saved, choices }: Props) 
   const problems = problemsOf(settings, ids);
   const hasChanged = JSON.stringify(toSave(settings)) !== lastSaved;
   const insist = refusals > 0;
+  /** One message beside Save, so "Unsaved changes" and "Saved." can never show together. */
+  const state = hasChanged ? "Unsaved changes" : progress === "saved" ? "Saved." : null;
 
   const index = Math.max(0, topics.findIndex(({ key }) => key === currentKey));
   const current = topics[index]!;
@@ -146,7 +148,7 @@ export function SettingsForm({ companyId, secretsPage, saved, choices }: Props) 
 
       <footer>
         <button className="notify-save" disabled={!hasChanged || progress === "saving"}>Save</button>
-        {progress === "saved" && !hasChanged && <p role="status" className="notify-quiet">Saved.</p>}
+        {state && <p role="status" className="notify-quiet">{state}</p>}
         {error && <p role="alert" className="notify-problem">Not saved. {error}</p>}
       </footer>
     </form>
